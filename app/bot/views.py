@@ -9,6 +9,7 @@ from html import escape
 
 from app.bot.money import format_eur
 from app.bot.months import month_abbr, month_name, of_month
+from app.core.invest_settings import InvestSettings, SafetyMode
 from app.core.models import (
     MONTHS_PER_YEAR,
     Account,
@@ -375,4 +376,36 @@ def render_point_outcome(outcome: PointOutcome, today: date) -> str:
         f"📍 <b>Bilan {of_month(checkpoint.month)}</b>\n{_pre(lines)}\n"
         + "\n".join(verdicts)
         + f"\n<i>Calculé {period}.</i>{replaced}{upcoming}"
+    )
+
+
+# ── Réglages d'investissement ────────────────────────────────────────────────
+
+
+def _text_line(label: str, value: str) -> str:
+    return f"{_fit(label):<{_LABEL_WIDTH}} {value:>{_AMOUNT_WIDTH}}"
+
+
+def safety_text(settings: InvestSettings) -> str:
+    if settings.safety_mode is SafetyMode.FIXED:
+        return format_eur(settings.safety_fixed)
+    return f"{settings.safety_months.normalize():f} mois".replace(".", ",")
+
+
+def render_settings(settings: InvestSettings) -> str:
+    pea = int((settings.pea_share * 100).to_integral_value())
+    living = format_eur(settings.living_estimate) if settings.living_estimate is not None else "auto"
+    lines = [
+        _text_line("Seuil sécurité", safety_text(settings)),
+        _line("Remontée max", settings.safety_refill_cap),
+        _line("Investir min", settings.invest_min),
+        _line("Investir max", settings.invest_max),
+        _text_line("PEA / CTO", f"{pea} / {100 - pea} %"),
+        _text_line("Vie courante", living),
+    ]
+    return (
+        f"<b>⚙️ Réglages d'investissement</b>\n{_pre(lines)}\n"
+        "<i>Chaque mois, le plan remplit dans l'ordre : charges → seuil de sécurité (remontée plafonnée) → "
+        "investissement minimum → investissement jusqu'au maximum.\n"
+        "Vie courante « auto » = moyenne de tes derniers bilans.</i>"
     )

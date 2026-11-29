@@ -11,6 +11,7 @@ BTN_ACCOUNTS = "🏦 Comptes"
 BTN_CHARGES = "📦 Charges"
 BTN_INCOMES = "💼 Revenus fixes"
 BTN_SAVINGS = "🎯 Épargne"
+BTN_SETTINGS = "⚙️ Réglages"
 
 BTN_ADD = "➕ Ajouter"
 BTN_UPDATE_BALANCE = "🔄 Mettre à jour"
@@ -23,6 +24,12 @@ BTN_DEPOSITS = "💰 Versements"
 BTN_MONTHLY_TARGET = "💶 Épargne / mois"
 BTN_DELETE = "🗑 Supprimer"
 BTN_BACK = "⬅️ Retour"
+BTN_SET_SAFETY = "🛟 Seuil de sécurité"
+BTN_SET_RANGE = "💶 Fourchette investie"
+BTN_SET_SHARE = "🔀 Part du PEA"
+BTN_SET_CAP = "⬆️ Plafond de remontée"
+BTN_SET_LIVING = "🏠 Vie courante"
+BTN_WIZARD = "🧭 Tout paramétrer"
 BTN_CONFIRM_DELETE = "✅ Oui, supprimer"
 BTN_KEEP = "❌ Non, garder"
 
@@ -57,6 +64,13 @@ RESERVED_LABELS = frozenset(
         BTN_CHARGES,
         BTN_INCOMES,
         BTN_SAVINGS,
+        BTN_SETTINGS,
+        BTN_SET_SAFETY,
+        BTN_SET_RANGE,
+        BTN_SET_SHARE,
+        BTN_SET_CAP,
+        BTN_SET_LIVING,
+        BTN_WIZARD,
         BTN_ADD,
         BTN_UPDATE_BALANCE,
         BTN_EDIT,
@@ -85,7 +99,10 @@ def _keyboard(rows: list[list[str]]) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(rows, resize_keyboard=True)
 
 
-MAIN = _keyboard([[BTN_POINT, BTN_OVERVIEW], [BTN_ACCOUNTS, BTN_CHARGES], [BTN_INCOMES, BTN_SAVINGS]])
+MAIN = _keyboard([[BTN_POINT, BTN_OVERVIEW], [BTN_ACCOUNTS, BTN_CHARGES], [BTN_INCOMES, BTN_SAVINGS], [BTN_SETTINGS]])
+SETTINGS = _keyboard(
+    [[BTN_WIZARD], [BTN_SET_SAFETY, BTN_SET_RANGE], [BTN_SET_SHARE, BTN_SET_CAP], [BTN_SET_LIVING, BTN_BACK]]
+)
 BACK = _keyboard([[BTN_BACK]])
 CONFIRM_DELETE = _keyboard([[BTN_CONFIRM_DELETE, BTN_KEEP]])
 FREQUENCY = _keyboard([FREQUENCY_LABELS, [BTN_BACK]])
