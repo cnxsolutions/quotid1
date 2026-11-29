@@ -29,6 +29,8 @@ from app.core.models import (
 from app.core.monthly_point import PointDraft, PointOutcome
 from app.core.plan import Alert, AlertKind, MonthlyPlan
 from app.core.plans import PlanRecord
+from app.core.pro_investments import ProInvestment
+from app.core.pro_investments import monthly_total as pro_total
 from app.core.projection import Projection
 from app.core.savings import GoalStatus, SavingsPlan
 
@@ -554,3 +556,18 @@ def render_projection(projection: Projection) -> str:
     if projection.capital == 0 and projection.monthly == 0:
         text += "\n<i>Aucun placement pour l'instant : ajoute un PEA ou un compte-titres dans 🏦 Comptes.</i>"
     return f"{text}\n\n{PROJECTION_DISCLAIMER}"
+
+
+# ── Investissements pro ──────────────────────────────────────────────────────
+
+
+def render_pro(title: str, items: list[ProInvestment], empty_text: str) -> str:
+    if not items:
+        return f"<b>{title}</b>\n\n{empty_text}"
+    lines = [_line(item.name, item.amount) for item in items]
+    lines += ["", _line("Total / mois", pro_total(items))]
+    return (
+        f"<b>{title}</b>\n{_pre(lines)}\n"
+        "<i>Ce budget entre dans ton plan du mois, après l'investissement minimum. "
+        "Au point suivant, tu confirmes ce qui a vraiment été dépensé.</i>"
+    )
