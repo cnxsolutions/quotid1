@@ -8,15 +8,20 @@ from decimal import Decimal
 
 from app.core.database import supabase
 from app.core.models import Change, Frequency, RecurringItem
-from app.core.rows import Row, as_decimal, as_int, as_str
+from app.core.rows import Row, as_decimal, as_embedded_name, as_int, as_str
 from app.core.tables import delete_by_id, name_exists
 
-_COLUMNS = "id, name, amount, frequency"
+_COLUMNS = "id, name, amount, frequency, category_id, category:categories(name)"
 _MAX_ROWS = 100
 
 
 def _due_month(row: Row) -> int | None:
     value = row.get("due_month")
+    return None if value is None else as_int(value)
+
+
+def _category_id(row: Row) -> int | None:
+    value = row.get("category_id")
     return None if value is None else as_int(value)
 
 
@@ -27,6 +32,8 @@ def _to_item(row: Row) -> RecurringItem:
         amount=as_decimal(row["amount"]),
         frequency=Frequency(as_str(row["frequency"])),
         due_month=_due_month(row),
+        category_id=_category_id(row),
+        category=as_embedded_name(row.get("category")),
     )
 
 
@@ -44,10 +51,19 @@ class RecurringRepository:
     def name_exists(self, name: str) -> bool:
         return name_exists(self._table, name)
 
-    def create(self, name: str, amount: Decimal, frequency: Frequency, due_month: int | None = None) -> RecurringItem:
+    def create(
+        self,
+        name: str,
+        amount: Decimal,
+        frequency: Frequency,
+        due_month: int | None = None,
+        category_id: int | None = None,
+    ) -> RecurringItem:
         row: Row = {"name": name, "amount": str(amount), "frequency": frequency.value}
         if due_month is not None:
             row["due_month"] = due_month
+        if category_id is not None:
+            row["category_id"] = category_id
         rows: list[Row] = supabase.table(self._table).insert(row).execute().data
         return _to_item(rows[0])
 
@@ -62,6 +78,12 @@ class RecurringRepository:
 
     def set_due_month(self, item_id: int, due_month: int | None) -> bool:
         rows: list[Row] = supabase.table(self._table).update({"due_month": due_month}).eq("id", item_id).execute().data
+        return bool(rows)
+
+    def set_category(self, item_id: int, category_id: int | None) -> bool:
+        rows: list[Row] = (
+            supabase.table(self._table).update({"category_id": category_id}).eq("id", item_id).execute().data
+        )
         return bool(rows)
 
     def delete(self, item_id: int) -> bool:

@@ -47,6 +47,9 @@ def build_conversation_handler() -> ConversationHandler[ContextTypes.DEFAULT_TYP
         State.DEADLINE: sections.on_deadline,
         State.TARGET: sections.on_target,
         State.CONFIRM_DELETE: sections.on_confirm_delete,
+        State.CATEGORY: sections.on_category,
+        State.NEW_CATEGORY: sections.on_new_category,
+        State.DEPOSITS: sections.on_deposits,
         State.POINT_BALANCE: budget.on_point_balance,
         State.POINT_INCOME: budget.on_point_income,
     }

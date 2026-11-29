@@ -85,3 +85,13 @@ Option : GitHub → Settings → Environments → `production` → *Required rev
 
 Automatique si le service ne démarre pas (le job échoue et le serveur revient au commit précédent). Pour revenir
 manuellement : `git revert` du commit fautif sur une branche, PR, merge.
+
+## 6. Migrations SQL à jouer (dans l'ordre, dans Supabase > SQL Editor)
+
+Toutes sont **additives et idempotentes** : on peut les jouer d'un coup avant d'activer le déploiement automatique,
+et les rejouer sans risque. Le code mergé sur `main` suppose qu'elles sont jouées : **ne configure les secrets de
+déploiement qu'après les avoir toutes jouées**.
+
+| Lot | Fichier |
+|---|---|
+| L1 | `migrations/2026_11_categories_types_comptes.sql` |

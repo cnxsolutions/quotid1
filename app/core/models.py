@@ -70,6 +70,12 @@ class Frequency(str, Enum):
 class AccountKind(str, Enum):
     CURRENT = "courant"
     SAVINGS = "epargne"
+    PEA = "pea"
+    CTO = "cto"
+
+    @property
+    def is_investment(self) -> bool:
+        return self in (AccountKind.PEA, AccountKind.CTO)
 
 
 class StillReferencedError(Exception):
@@ -84,6 +90,7 @@ class Account:
     balance: Decimal
     previous_balance: Decimal | None
     updated_on: date | None
+    deposits: Decimal | None = None  # total déjà versé (PEA : sert au plafond de versements)
 
     @property
     def last_change(self) -> Decimal | None:
@@ -99,6 +106,8 @@ class RecurringItem:
     amount: Decimal
     frequency: Frequency
     due_month: int | None = None  # 1 à 12, seulement pour une charge annuelle
+    category_id: int | None = None
+    category: str | None = None
 
     @property
     def monthly_amount(self) -> Decimal:
@@ -113,6 +122,18 @@ class RecurringItem:
 
 def monthly_total(items: tuple[RecurringItem, ...] | list[RecurringItem]) -> Decimal:
     return sum((item.monthly_amount for item in items), ZERO)
+
+
+UNCATEGORIZED = "Sans catégorie"
+
+
+def monthly_by_category(items: tuple[RecurringItem, ...] | list[RecurringItem]) -> dict[str, Decimal]:
+    """Équivalent mensuel de chaque catégorie, dans l'ordre alphabétique (« Sans catégorie » en dernier)."""
+    totals: dict[str, Decimal] = {}
+    for item in items:
+        name = item.category or UNCATEGORIZED
+        totals[name] = totals.get(name, ZERO) + item.monthly_amount
+    return dict(sorted(totals.items(), key=lambda entry: (entry[0] == UNCATEGORIZED, entry[0].lower())))
 
 
 def total_balance(accounts: tuple[Account, ...] | list[Account], kind: AccountKind | None = None) -> Decimal:

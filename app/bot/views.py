@@ -21,6 +21,7 @@ from app.core.models import (
     ProgressStatus,
     RecurringItem,
     add_months,
+    monthly_by_category,
     monthly_total,
     total_balance,
 )
@@ -29,7 +30,12 @@ from app.core.savings import GoalStatus, SavingsPlan
 
 _LABEL_WIDTH = 14
 _AMOUNT_WIDTH = 13
-_KIND_HEADERS = {AccountKind.CURRENT: "COURANT", AccountKind.SAVINGS: "ÉPARGNE"}
+_KIND_HEADERS = {
+    AccountKind.CURRENT: "COURANT",
+    AccountKind.SAVINGS: "ÉPARGNE",
+    AccountKind.PEA: "PEA",
+    AccountKind.CTO: "COMPTE-TITRES",
+}
 _PROJECTION_MONTHS = (6, 12)
 _COVERAGE_ADVICE_MIN = Decimal("3")
 
@@ -83,6 +89,8 @@ def _account_detail(account: Account, today: date) -> str | None:
         parts.append(f"màj {short_date(account.updated_on, today)}")
     if account.last_change is not None:
         parts.append(format_eur(account.last_change, signed=True))
+    if account.deposits is not None:
+        parts.append(f"versé {format_eur(account.deposits)}")
     return " · ".join(parts) if parts else None
 
 
@@ -110,6 +118,9 @@ def render_recurring(title: str, items: list[RecurringItem], empty_text: str) ->
             undated = undated or item.due_month is None
             lines.append(f"  ↳ {when} · {format_eur(item.monthly_amount)}/mois")
     monthly = monthly_total(items)
+    by_category = monthly_by_category(items)
+    if len(by_category) > 1:
+        lines += ["", "PAR CATÉGORIE (/mois)", *(_line(f"  {name}", amount) for name, amount in by_category.items())]
     lines += ["", _line("Total / mois", monthly), _line("Total / an", monthly * MONTHS_PER_YEAR)]
     text = f"<b>{title}</b>\n{_pre(lines)}"
     if undated:
