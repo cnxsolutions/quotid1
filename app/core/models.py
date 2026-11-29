@@ -204,6 +204,9 @@ class Checkpoint:
     savings_balance: Decimal | None = None
     charges_due: Decimal | None = None
     provisions: Decimal | None = None
+    invest_balance: Decimal | None = None  # valeur des comptes PEA / compte-titres
+    invest_deposits: Decimal | None = None  # versements confirmés sur ces comptes depuis le point précédent
+    pro_spent: Decimal | None = None  # investissements pro confirmés depuis le point précédent
 
 
 @dataclass(frozen=True)
@@ -219,7 +222,20 @@ class MonthReview:
 
     @property
     def saved(self) -> Decimal:
-        return self.current.total_balance - self.previous.total_balance
+        """Argent mis de côté : évolution des comptes hors investissement + versements sur les comptes de placement.
+
+        Les plus-values ou moins-values de bourse ne sont ni de l'épargne ni une dépense : elles sont écartées.
+        """
+        current, previous = self.current, self.previous
+        liquid_now = current.total_balance - (current.invest_balance or ZERO)
+        liquid_before = previous.total_balance - (previous.invest_balance or ZERO)
+        return liquid_now - liquid_before + (current.invest_deposits or ZERO)
+
+    @property
+    def market_gain(self) -> Decimal:
+        """Plus-value (ou moins-value) des comptes de placement sur la période, versements exclus."""
+        current, previous = self.current, self.previous
+        return (current.invest_balance or ZERO) - (previous.invest_balance or ZERO) - (current.invest_deposits or ZERO)
 
     @property
     def provisions(self) -> Decimal:
@@ -242,8 +258,8 @@ class MonthReview:
 
     @property
     def living(self) -> Decimal:
-        """Dépenses de vie courante : tout ce qui n'est pas une charge."""
-        return self.spent - self.charges
+        """Dépenses de vie courante : tout ce qui n'est ni une charge ni un investissement pro."""
+        return self.spent - self.charges - (self.current.pro_spent or ZERO)
 
     @property
     def living_budget(self) -> Decimal:

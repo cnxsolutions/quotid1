@@ -57,6 +57,8 @@ def build_conversation_handler() -> ConversationHandler[ContextTypes.DEFAULT_TYP
         State.SETTINGS_VALUE: settings.on_value,
         State.POINT_BALANCE: budget.on_point_balance,
         State.POINT_INCOME: budget.on_point_income,
+        State.POINT_CONFIRM: budget.on_point_confirm,
+        State.POINT_LINE: budget.on_point_line,
     }
     states: dict[object, list[Handler]] = {
         state: [*navigation, MessageHandler(text, callback)] for state, callback in steps.items()

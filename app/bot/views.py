@@ -27,6 +27,8 @@ from app.core.models import (
     total_balance,
 )
 from app.core.monthly_point import PointDraft, PointOutcome
+from app.core.plan import Alert, AlertKind, MonthlyPlan
+from app.core.plans import PlanRecord
 from app.core.savings import GoalStatus, SavingsPlan
 
 _LABEL_WIDTH = 14
@@ -302,7 +304,7 @@ def render_point_ack(account: Account, balance: Decimal) -> str:
 
 def render_point_income(draft: PointDraft, today: date) -> str:
     since = f" depuis le point du {short_date(draft.previous.taken_on, today)}" if draft.previous else ""
-    text = f"💼 <b>Revenus reçus</b>{since}"
+    text = f"💼 <b>Revenus reçus</b>{since}\n<i>Ils servent à calculer ton plan du mois.</i>"
     if draft.monthly_fixed_incomes <= 0:
         return f"{text}\nAucun revenu fixe enregistré : tape le montant reçu (0 si rien)."
     months = f" sur {draft.months} mois" if draft.months > 1 else ""
@@ -337,14 +339,20 @@ def _savings_verdict(review: MonthReview) -> str | None:
 def render_point_outcome(outcome: PointOutcome, today: date) -> str:
     checkpoint = outcome.checkpoint
     replaced = "\n<i>Remplace le point déjà enregistré pour ce mois.</i>" if outcome.replaced else ""
-    upcoming = "\n\n" + _upcoming_text("À prévoir", outcome.upcoming) if outcome.upcoming else ""
+    plan_card = (
+        "\n\n" + render_plan(outcome.plan, outcome.plan_month, outcome.upcoming)
+        if outcome.plan is not None and outcome.plan_month is not None
+        else ""
+    )
+    # Les échéances à venir sont déjà dans le plan ; sans plan, elles restent affichées ici.
+    upcoming = "\n\n" + _upcoming_text("À prévoir", outcome.upcoming) if outcome.upcoming and not plan_card else ""
     review = outcome.review
     if review is None:
         return (
             f"📍 <b>Premier point enregistré</b> ({month_name(checkpoint.month)})\n"
             f"Total de tes comptes : <b>{format_eur(checkpoint.total_balance)}</b>\n\n"
             "Il sert de référence : ton premier bilan (dépenses, épargne) arrivera "
-            f"au prochain point, fin {month_name(add_months(checkpoint.month, 1))}.{replaced}{upcoming}"
+            f"au prochain point, fin {month_name(add_months(checkpoint.month, 1))}.{replaced}{upcoming}{plan_card}"
         )
     lines = [
         _line("Total comptes", checkpoint.total_balance),
@@ -356,6 +364,8 @@ def render_point_outcome(outcome: PointOutcome, today: date) -> str:
             _line("  provisions", review.provisions, signed=True),
             _line("  nette", review.net_saved, signed=True),
         ]
+    if review.market_gain != 0:
+        lines.append(_line("Plus-value", review.market_gain, signed=True))
     lines += [
         _line("Dépensé", review.spent),
         _line("  charges", review.charges),
@@ -375,7 +385,7 @@ def render_point_outcome(outcome: PointOutcome, today: date) -> str:
     return (
         f"📍 <b>Bilan {of_month(checkpoint.month)}</b>\n{_pre(lines)}\n"
         + "\n".join(verdicts)
-        + f"\n<i>Calculé {period}.</i>{replaced}{upcoming}"
+        + f"\n<i>Calculé {period}.</i>{replaced}{upcoming}{plan_card}"
     )
 
 
@@ -409,3 +419,79 @@ def render_settings(settings: InvestSettings) -> str:
         "investissement minimum → investissement jusqu'au maximum.\n"
         "Vie courante « auto » = moyenne de tes derniers bilans.</i>"
     )
+
+
+# ── Plan du mois ─────────────────────────────────────────────────────────────
+
+_LINE_LABELS = {
+    "savings": "Épargne (provisions + remontée de sécurité)",
+    "pea": "PEA",
+    "cto": "Compte-titres",
+    "pro": "Investissement pro",
+}
+
+
+def render_plan_confirmation(record: PlanRecord) -> str:
+    lines = [
+        _line("Épargne", record.planned("savings")),
+        _line("PEA", record.planned("pea")),
+        _line("Compte-titres", record.planned("cto")),
+        _line("Pro", record.planned("pro")),
+    ]
+    return (
+        f"🔁 <b>Plan {of_month(add_months(record.month, 1))}</b> : l'as-tu suivi ?\n{_pre(lines)}\n"
+        "Touche « Oui » si tout est viré, ou ajuste ce qui a vraiment été fait."
+    )
+
+
+def render_line_prompt(key: str, planned: Decimal) -> str:
+    return f"💶 <b>{_LINE_LABELS[key]}</b> : prévu {format_eur(planned)}.\nMontant réellement viré ?"
+
+
+def _alert_text(alert: Alert) -> str:
+    amount = format_eur(alert.amount)
+    match alert.kind:
+        case AlertKind.SHORTFALL:
+            return (
+                f"🚨 Ton salaire ne couvre pas charges, provisions et vie courante : il manque {amount}. "
+                "Rien n'est investi ce mois-ci."
+            )
+        case AlertKind.NO_LIVING_ESTIMATE:
+            return "ℹ️ Vie courante inconnue (pas encore de bilan) : indique-la dans ⚙️ Réglages pour un plan juste."
+        case AlertKind.SAFETY_LOW:
+            when = f", soit environ {alert.months} mois" if alert.months is not None else ""
+            return f"🛟 Seuil de sécurité pas encore atteint : il manque {amount} après ce mois{when}."
+        case AlertKind.MIN_NOT_REACHED:
+            return f"⚠️ Investissement minimum non atteint : il manque {amount}."
+        case AlertKind.PRO_PARTIAL:
+            return f"⚠️ Budget pro couvert en partie : il manque {amount}."
+        case AlertKind.PEA_FULL:
+            return "ℹ️ Plafond du PEA atteint : le reste va au compte-titres."
+
+
+def render_plan(plan: MonthlyPlan, month: date, upcoming: list[tuple[date, RecurringItem]]) -> str:
+    lines = [
+        _line("Reçu", plan.income),
+        "CHARGES",
+        _line("  Charges", plan.charges),
+        _line("  Prov. annuelles", plan.provisions),
+        _line("  Vie courante", plan.living),
+    ]
+    reste = plan.income - plan.charges - plan.provisions - plan.living
+    lines += [_line("Reste à répartir", max(reste, Decimal(0))), "", "À VIRER"]
+    lines += [_line("  Sécurité", plan.safety, signed=True), _line("  Investir", plan.invest, signed=True)]
+    if plan.invest > 0:
+        lines += [_line("    PEA", plan.pea), _line("    Compte-titres", plan.cto)]
+    if plan.pro > 0:
+        lines.append(_line("  Pro", plan.pro, signed=True))
+    lines += ["", _line("Reste libre", plan.free)]
+    coverage = ""
+    if plan.safety_threshold > 0:
+        coverage = f"\n🛟 Sécurité : {format_eur(plan.safety_level_after)} / {format_eur(plan.safety_threshold)}"
+    notes = "".join(f"\n{_alert_text(alert)}" for alert in plan.alerts)
+    due = "\n\n" + _upcoming_text("À prévoir", upcoming) if upcoming else ""
+    virements = (
+        f"\n\n➡️ <b>Virements</b> : épargne {format_eur(plan.savings)} · PEA {format_eur(plan.pea)} · "
+        f"compte-titres {format_eur(plan.cto)}" + (f" · pro {format_eur(plan.pro)}" if plan.pro > 0 else "")
+    )
+    return f"🗓 <b>Plan de {month_name(month)}</b>\n{_pre(lines)}{coverage}{notes}{virements}{due}"

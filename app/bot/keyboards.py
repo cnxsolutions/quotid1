@@ -46,6 +46,8 @@ KIND_BY_LABEL = {
 
 BTN_UNCHANGED = "✅ Inchangé"
 BTN_CANCEL_POINT = "❌ Annuler le point"
+BTN_CONFIRM_PLAN = "✅ Oui, tout est viré"
+BTN_ADJUST_PLAN = "✏️ Ajuster"
 
 BTN_UNKNOWN_MONTH = "❔ Je ne sais pas"
 DUE_MONTH_BY_LABEL = {name.capitalize(): number for number, name in enumerate(MONTH_NAMES, start=1)}
@@ -86,6 +88,8 @@ RESERVED_LABELS = frozenset(
         BTN_KEEP,
         BTN_UNCHANGED,
         BTN_CANCEL_POINT,
+        BTN_CONFIRM_PLAN,
+        BTN_ADJUST_PLAN,
         BTN_UNKNOWN_MONTH,
         BTN_NO_DEADLINE,
         *DEADLINE_OFFSETS,
@@ -109,6 +113,7 @@ FREQUENCY = _keyboard([FREQUENCY_LABELS, [BTN_BACK]])
 _KIND_LABELS = list(KIND_BY_LABEL)
 KIND = _keyboard([_KIND_LABELS[:2], _KIND_LABELS[2:], [BTN_BACK]])
 POINT_BALANCE = _keyboard([[BTN_UNCHANGED], [BTN_CANCEL_POINT]])
+POINT_CONFIRM = _keyboard([[BTN_CONFIRM_PLAN], [BTN_ADJUST_PLAN], [BTN_CANCEL_POINT]])
 _MONTH_LABELS = list(DUE_MONTH_BY_LABEL)
 DUE_MONTH = _keyboard([_MONTH_LABELS[i : i + 3] for i in range(0, 12, 3)] + [[BTN_UNKNOWN_MONTH], [BTN_BACK]])
 DEADLINE = _keyboard([list(DEADLINE_OFFSETS), [BTN_NO_DEADLINE, BTN_BACK]])
@@ -128,6 +133,10 @@ def categories(names: Iterable[str]) -> ReplyKeyboardMarkup:
 
 def choices(names: Iterable[str]) -> ReplyKeyboardMarkup:
     return _keyboard([[name] for name in names] + [[BTN_BACK]])
+
+
+def point_line(default_button: str) -> ReplyKeyboardMarkup:
+    return _keyboard([[default_button], [BTN_CANCEL_POINT]])
 
 
 def point_income(default_button: str | None) -> ReplyKeyboardMarkup:
