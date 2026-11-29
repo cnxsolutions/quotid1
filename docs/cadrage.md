@@ -141,7 +141,7 @@ Une branche, une PR, une CI verte, une recette par lot (`dev-mise-en-production`
 |---|---|---|---|---|
 | **L0** Socle ✅ (29/11/2026, branche `feat/L0-socle`, PR à ouvrir) | `CLAUDE.md` du projet, tests du domaine existant (51 tests), CI (ruff + pytest, Python 3.12) | — | — | 0,5–1 j |
 | **L1** Catégories & types ✅ (29/11/2026) | migration + écrans charges/revenus/comptes | B1 B2 B3 | L0 | 1–1,5 j |
-| **L2** Réglages | seuil, fourchette, répartition, assistant de config | C1 C2 | L1 | 1 j |
+| **L2** Réglages ✅ (29/11/2026) | seuil, fourchette, répartition, assistant de config | C1 C2 | L1 | 1 j |
 | **L3** Moteur du plan | `plan.py` pur + tests exhaustifs (**le lot à risque**) | D1 R1–R7 | L2 | 1,5–2 j |
 | **L4** Plan dans le point | écran du plan, confirmation, historique | D2 D3 | L3 | 1,5 j |
 | **L5** Projection 20 ans | `projection.py`, 3 scénarios, écart à l'objectif | E1 E2 | L3 | 1 j |

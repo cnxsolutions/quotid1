@@ -31,6 +31,8 @@ class State(IntEnum):
     CATEGORY = 12
     NEW_CATEGORY = 13
     DEPOSITS = 14
+    SETTINGS_MENU = 15
+    SETTINGS_VALUE = 16
 
 
 def text_of(update: Update) -> str:
