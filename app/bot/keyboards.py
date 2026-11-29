@@ -12,6 +12,7 @@ BTN_CHARGES = "📦 Charges"
 BTN_INCOMES = "💼 Revenus fixes"
 BTN_SAVINGS = "🎯 Épargne"
 BTN_SETTINGS = "⚙️ Réglages"
+BTN_PRO = "🚀 Investissements pro"
 
 BTN_ADD = "➕ Ajouter"
 BTN_UPDATE_BALANCE = "🔄 Mettre à jour"
@@ -71,6 +72,7 @@ RESERVED_LABELS = frozenset(
         BTN_INCOMES,
         BTN_SAVINGS,
         BTN_SETTINGS,
+        BTN_PRO,
         BTN_SET_SAFETY,
         BTN_SET_RANGE,
         BTN_SET_SHARE,
@@ -112,7 +114,13 @@ def _keyboard(rows: list[list[str]]) -> ReplyKeyboardMarkup:
 
 
 MAIN = _keyboard(
-    [[BTN_POINT, BTN_OVERVIEW], [BTN_ACCOUNTS, BTN_CHARGES], [BTN_INCOMES, BTN_SAVINGS], [BTN_PROJECTION, BTN_SETTINGS]]
+    [
+        [BTN_POINT, BTN_OVERVIEW],
+        [BTN_ACCOUNTS, BTN_CHARGES],
+        [BTN_INCOMES, BTN_SAVINGS],
+        [BTN_PRO, BTN_PROJECTION],
+        [BTN_SETTINGS],
+    ]
 )
 SETTINGS = _keyboard(
     [

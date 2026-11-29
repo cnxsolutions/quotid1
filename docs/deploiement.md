@@ -97,3 +97,4 @@ déploiement qu'après les avoir toutes jouées**.
 | L1 | `migrations/2026_11_categories_types_comptes.sql` |
 | L2 | `migrations/2026_11_reglages_investissement.sql` |
 | L4 | `migrations/2026_11_plan_mensuel.sql` (remplace `record_checkpoint`) |
+| L6 | `migrations/2026_11_investissements_pro.sql` |

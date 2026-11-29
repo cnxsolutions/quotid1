@@ -27,9 +27,10 @@ from app.core.clock import today
 from app.core.goals import GoalRepository, goals
 from app.core.models import AccountKind, Frequency, StillReferencedError, add_months, first_of_month
 from app.core.overview import load_savings_plan
+from app.core.pro_investments import ProInvestmentRepository, pro_investments
 from app.core.recurring import RecurringRepository, charges, fixed_incomes
 
-Repository = AccountRepository | RecurringRepository | GoalRepository
+Repository = AccountRepository | RecurringRepository | GoalRepository | ProInvestmentRepository
 
 _NAME_MAX_LENGTH = 40
 _NOT_FOUND = "❌ Élément introuvable : il a peut-être été supprimé."
@@ -124,6 +125,23 @@ SAVINGS = Section(
 )
 
 
+PRO = Section(
+    title="🚀 Investissements pro",
+    update_button=kb.BTN_EDIT,
+    update_verb="modifier",
+    which="Quelle ligne",
+    name_prompt="🚀 Nom de la ligne ? (ex : Google Ads, Outils, Formation)",
+    amount_prompt="💶 Budget mensuel ?",
+    update_prompt="💶 Nouveau budget mensuel de {name} ?",
+    amount_error="❌ Montant invalide : un nombre positif, ex. 150",
+    empty_text=(
+        f"Aucun investissement pro pour l'instant.\nAppuie sur « {kb.BTN_ADD} » pour en ajouter un (pubs, outils…)."
+    ),
+    positive_only=True,
+    repo=pro_investments,
+)
+
+
 class Action(Enum):
     ADD = auto()
     UPDATE = auto()
@@ -204,6 +222,9 @@ async def _render_section(section: Section) -> str:
     if isinstance(repo, RecurringRepository):
         items = await asyncio.to_thread(repo.all)
         return views.render_recurring(section.title, items, section.empty_text)
+    if isinstance(repo, ProInvestmentRepository):
+        lines = await asyncio.to_thread(repo.all)
+        return views.render_pro(section.title, lines, section.empty_text)
     plan = await asyncio.to_thread(load_savings_plan, today())
     return views.render_savings(plan)
 
@@ -236,6 +257,10 @@ async def open_charges(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
 
 async def open_incomes(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     return await _show_section(update, context, INCOMES)
+
+
+async def open_pro(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    return await _show_section(update, context, PRO)
 
 
 async def open_savings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -370,6 +395,9 @@ async def on_amount(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if isinstance(section.repo, AccountRepository):
         await reply(update, "🏷 Type de compte ?", kb.KIND)
         return State.KIND
+    if isinstance(section.repo, ProInvestmentRepository):
+        await asyncio.to_thread(section.repo.create, flow.new_name, amount)
+        return await _created(update, context, flow)
     if isinstance(section.repo, GoalRepository):
         await reply(update, "📅 Pour quand ? Choisis, ou tape un mois (ex : 06/2027, juin 2027).", kb.DEADLINE)
         return State.DEADLINE
