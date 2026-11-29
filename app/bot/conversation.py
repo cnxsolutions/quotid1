@@ -37,6 +37,7 @@ def build_conversation_handler() -> ConversationHandler[ContextTypes.DEFAULT_TYP
         MessageHandler(filters.Text([kb.BTN_INCOMES]), sections.open_incomes),
         MessageHandler(filters.Text([kb.BTN_SAVINGS]), sections.open_savings),
         MessageHandler(filters.Text([kb.BTN_SETTINGS]), settings.open_settings),
+        MessageHandler(filters.Text([kb.BTN_PROJECTION]), budget.show_projection),
     ]
     text = filters.TEXT & ~filters.COMMAND
     steps = {

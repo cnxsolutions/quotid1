@@ -39,6 +39,7 @@ from app.core.plan import (
 )
 from app.core.plans import PlanRecord, plan_lines, plans
 from app.core.pro_investments import pro_investments
+from app.core.projection import Projection, build_projection
 from app.core.recurring import charges, fixed_incomes
 
 UPCOMING_MONTHS = 2  # le mois qui commence et le suivant
@@ -98,6 +99,7 @@ class PointOutcome:
     has_undated_yearly: bool
     plan: MonthlyPlan | None = None
     plan_month: date | None = None
+    projection: Projection | None = None
 
 
 def reviews_from(history: list[Checkpoint], before: date) -> tuple[MonthReview, ...]:
@@ -168,6 +170,11 @@ def plan_inputs(draft: PointDraft, balances: dict[int, Decimal], income: Decimal
     )
 
 
+def _final_balances(draft: PointDraft, balances: dict[int, Decimal]) -> dict[int, Decimal]:
+    """Solde de chaque compte après le point : le solde relevé, sinon l'ancien."""
+    return {account.id: balances.get(account.id, account.balance) for account in draft.accounts}
+
+
 def _confirmed_amounts(draft: PointDraft, chosen: dict[str, Decimal] | None) -> dict[str, Decimal] | None:
     """Virements du plan précédent : ceux déjà confirmés, sinon ceux que l'utilisateur vient de confirmer."""
     if draft.previous_plan is None:
@@ -214,6 +221,8 @@ def save_point(
         confirmed=None if to_confirm is None else {key: str(to_cents(value)) for key, value in to_confirm.items()},
     )
     review = MonthReview(previous=draft.previous, current=checkpoint) if draft.previous is not None else None
+    final = _final_balances(draft, balances)
+    invest_capital = sum((final[account.id] for account in draft.investment_accounts), ZERO)
     return PointOutcome(
         checkpoint=checkpoint,
         review=review,
@@ -222,6 +231,7 @@ def save_point(
         has_undated_yearly=any(c.frequency is Frequency.YEARLY and c.due_month is None for c in draft.charges),
         plan=plan,
         plan_month=add_months(draft.month, 1),
+        projection=build_projection(draft.settings, invest_capital, plan.invest),
     )
 
 

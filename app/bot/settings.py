@@ -24,6 +24,9 @@ class Setting(Enum):
     SHARE = auto()
     CAP = auto()
     LIVING = auto()
+    HORIZON = auto()
+    TARGET = auto()
+    RETURNS = auto()
 
 
 _BY_BUTTON = {
@@ -32,9 +35,13 @@ _BY_BUTTON = {
     kb.BTN_SET_SHARE: Setting.SHARE,
     kb.BTN_SET_CAP: Setting.CAP,
     kb.BTN_SET_LIVING: Setting.LIVING,
+    kb.BTN_SET_HORIZON: Setting.HORIZON,
+    kb.BTN_SET_TARGET: Setting.TARGET,
+    kb.BTN_SET_RETURNS: Setting.RETURNS,
 }
-_ORDER = [Setting.SAFETY, Setting.RANGE, Setting.SHARE, Setting.CAP, Setting.LIVING]
+_ORDER = list(Setting)
 _AUTO_WORDS = frozenset({"auto", "automatique"})
+_NONE_WORDS = frozenset({"aucun", "aucune", "non", "0"})
 
 
 @dataclass
@@ -74,6 +81,28 @@ def _prompt(setting: Setting, current: InvestSettings) -> str:
                 "Le maximum mis chaque mois pour remonter vers le seuil de sécurité : "
                 "il empêche l'investissement de sauter.\nÉcris un montant : <code>150</code>"
             )
+        case Setting.HORIZON:
+            return (
+                f"⏳ <b>Horizon</b> (actuel : {current.horizon_years} ans)\n"
+                "Dans combien d'années veux-tu être « bien installé » ?\nÉcris un nombre d'années : <code>20</code>"
+            )
+        case Setting.TARGET:
+            target = format_eur(current.target_income) if current.target_income is not None else "aucun"
+            return (
+                f"🎯 <b>Revenu mensuel visé</b> (actuel : {target})\n"
+                "Combien veux-tu pouvoir te verser par mois grâce à tes placements ? Je calcule le capital "
+                "nécessaire (règle des 4 % par an) et le versement mensuel pour y arriver.\n"
+                "Écris un montant (<code>2000</code>) ou <code>aucun</code>."
+            )
+        case Setting.RETURNS:
+            low, mid, high = (
+                int(rate * 10000) / 100 for rate in (current.return_low, current.return_mid, current.return_high)
+            )
+            return (
+                f"📉 <b>Rendements annuels supposés</b> (actuels : {low} · {mid} · {high} %)\n"
+                "Trois scénarios, du prudent à l'optimiste, avant impôts et inflation. Ce sont des hypothèses, "
+                "pas des promesses.\nÉcris trois pourcentages : <code>3 5 7</code>"
+            )
         case Setting.LIVING:
             living = format_eur(current.living_estimate) if current.living_estimate is not None else "auto"
             return (
@@ -105,6 +134,17 @@ def _apply(setting: Setting, raw: str, current: InvestSettings) -> InvestSetting
         case Setting.LIVING:
             valid, amount = parse.parse_optional_amount(raw, _AUTO_WORDS)
             return replace(current, living_estimate=amount) if valid else None
+        case Setting.HORIZON:
+            years = parse.parse_horizon(raw)
+            return None if years is None else replace(current, horizon_years=years)
+        case Setting.TARGET:
+            valid, amount = parse.parse_optional_amount(raw, _NONE_WORDS)
+            return replace(current, target_income=amount) if valid else None
+        case Setting.RETURNS:
+            rates = parse.parse_returns(raw)
+            if rates is None:
+                return None
+            return replace(current, return_low=rates[0], return_mid=rates[1], return_high=rates[2])
 
 
 _ERRORS = {
@@ -113,6 +153,9 @@ _ERRORS = {
     Setting.SHARE: "❌ Écris un pourcentage entre 0 et 100 (ex. 70).",
     Setting.CAP: "❌ Écris un montant positif ou 0 (ex. 150).",
     Setting.LIVING: "❌ Écris un montant positif ou « auto ».",
+    Setting.HORIZON: "❌ Écris un nombre d'années entre 1 et 60 (ex. 20).",
+    Setting.TARGET: "❌ Écris un montant positif ou « aucun ».",
+    Setting.RETURNS: "❌ Écris trois pourcentages croissants, jusqu'à 20 (ex. 3 5 7).",
 }
 
 

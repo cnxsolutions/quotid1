@@ -205,3 +205,10 @@ def test_plan_lines_are_stored_as_text():
     lines = plan_lines(outcome_plan)
     assert all(isinstance(value, str) for value in lines.values())
     assert D(lines["savings"]) == outcome_plan.savings
+
+
+def test_outcome_carries_a_projection_from_the_invested_balances(fake: FakeCheckpoints):
+    outcome = save_point(draft(), date(2026, 12, 1), {3: D("9000")}, D("2800"), {"pea": D("0")})
+    assert outcome.projection is not None
+    assert outcome.projection.capital == D("9000")  # le PEA, nouveau solde
+    assert outcome.plan is not None and outcome.projection.monthly == outcome.plan.invest

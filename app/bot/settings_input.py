@@ -47,3 +47,27 @@ def parse_optional_amount(text: str, empty_words: frozenset[str]) -> tuple[bool,
     if amount is None or amount < 0:
         return False, None
     return True, amount
+
+
+_MAX_RETURN_PERCENT = Decimal("20")
+_MAX_HORIZON_YEARS = 60
+
+
+def parse_horizon(text: str) -> int | None:
+    """« 20 » ou « 20 ans » → 20 (de 1 à 60)."""
+    found = _NUMBER.search(text)
+    if found is None:
+        return None
+    years = Decimal(found.group().replace(",", "."))
+    if years != years.to_integral_value() or not 1 <= years <= _MAX_HORIZON_YEARS:
+        return None
+    return int(years)
+
+
+def parse_returns(text: str) -> tuple[Decimal, Decimal, Decimal] | None:
+    """« 3 5 7 » (pourcentages par an, du prudent à l'optimiste) → (0,03 ; 0,05 ; 0,07)."""
+    numbers = [Decimal(found.replace(",", ".")) for found in _NUMBER.findall(text)]
+    if len(numbers) != 3 or numbers != sorted(numbers) or numbers[2] > _MAX_RETURN_PERCENT:
+        return None
+    low, mid, high = (number / _ONE_HUNDRED for number in numbers)
+    return low, mid, high
