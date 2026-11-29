@@ -2,12 +2,16 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from decimal import Decimal
 
 from app.core.accounts import accounts
 from app.core.budget_settings import budget_settings
 from app.core.checkpoints import checkpoints
 from app.core.goals import goals
+from app.core.invest_settings import invest_settings
 from app.core.models import AccountKind, Overview, first_of_month, monthly_total, total_balance
+from app.core.plans import plans
+from app.core.projection import Projection, build_projection
 from app.core.recurring import charges, fixed_incomes
 from app.core.savings import PACE_WINDOW, SavingsPlan, build_plan
 
@@ -48,3 +52,16 @@ def load_savings_plan(day: date) -> SavingsPlan:
             goals=goals_future.result(),
             current_month=first_of_month(day),
         )
+
+
+def load_projection() -> Projection:
+    """Projection depuis la valeur actuelle des placements et le versement du dernier plan (sinon le minimum réglé)."""
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        accounts_future = pool.submit(accounts.all)
+        settings_future = pool.submit(invest_settings.load)
+        plan_future = pool.submit(plans.latest)
+        settings = settings_future.result()
+        capital = sum((a.balance for a in accounts_future.result() if a.kind.is_investment), Decimal(0))
+        latest = plan_future.result()
+        monthly = latest.planned("pea") + latest.planned("cto") if latest is not None else settings.invest_min
+        return build_projection(settings, capital, monthly)

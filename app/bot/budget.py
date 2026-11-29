@@ -10,12 +10,13 @@ from telegram.ext import ContextTypes, ConversationHandler
 
 from app.bot import keyboards as kb
 from app.bot import views
+from app.bot.chart import render_chart
 from app.bot.common import State, get_flow, reply, set_flow, show_main_menu, text_of
 from app.bot.money import format_eur, parse_amount
 from app.core.clock import today
 from app.core.models import ZERO, Account, closed_month
 from app.core.monthly_point import PointDraft, is_point_done, prepare_point, save_point, upcoming_charges
-from app.core.overview import load_overview
+from app.core.overview import load_overview, load_projection
 from app.core.plan import CONFIRMABLE
 
 
@@ -46,6 +47,19 @@ async def show_overview(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
     set_flow(context, None)
     overview = await asyncio.to_thread(load_overview)
     await reply(update, views.render_overview(overview, today()), kb.MAIN)
+    return ConversationHandler.END
+
+
+async def show_projection(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    set_flow(context, None)
+    projection = await asyncio.to_thread(load_projection)
+    await reply(update, views.render_projection(projection), kb.MAIN)
+    message = update.effective_message
+    if message is not None and (projection.capital > 0 or projection.monthly > 0):
+        image = await asyncio.to_thread(render_chart, projection)
+        await message.reply_photo(
+            photo=image, caption=f"Projection à {projection.years} ans · simulation, pas une promesse"
+        )
     return ConversationHandler.END
 
 

@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 from html import escape
 
-from app.bot.money import format_eur
+from app.bot.money import format_approx, format_eur
 from app.bot.months import month_abbr, month_name, of_month
 from app.core.invest_settings import InvestSettings, SafetyMode
 from app.core.models import (
@@ -29,6 +29,7 @@ from app.core.models import (
 from app.core.monthly_point import PointDraft, PointOutcome
 from app.core.plan import Alert, AlertKind, MonthlyPlan
 from app.core.plans import PlanRecord
+from app.core.projection import Projection
 from app.core.savings import GoalStatus, SavingsPlan
 
 _LABEL_WIDTH = 14
@@ -340,7 +341,7 @@ def render_point_outcome(outcome: PointOutcome, today: date) -> str:
     checkpoint = outcome.checkpoint
     replaced = "\n<i>Remplace le point déjà enregistré pour ce mois.</i>" if outcome.replaced else ""
     plan_card = (
-        "\n\n" + render_plan(outcome.plan, outcome.plan_month, outcome.upcoming)
+        "\n\n" + render_plan(outcome.plan, outcome.plan_month, outcome.upcoming, outcome.projection)
         if outcome.plan is not None and outcome.plan_month is not None
         else ""
     )
@@ -469,7 +470,12 @@ def _alert_text(alert: Alert) -> str:
             return "ℹ️ Plafond du PEA atteint : le reste va au compte-titres."
 
 
-def render_plan(plan: MonthlyPlan, month: date, upcoming: list[tuple[date, RecurringItem]]) -> str:
+def render_plan(
+    plan: MonthlyPlan,
+    month: date,
+    upcoming: list[tuple[date, RecurringItem]],
+    projection: Projection | None = None,
+) -> str:
     lines = [
         _line("Reçu", plan.income),
         "CHARGES",
@@ -490,8 +496,61 @@ def render_plan(plan: MonthlyPlan, month: date, upcoming: list[tuple[date, Recur
         coverage = f"\n🛟 Sécurité : {format_eur(plan.safety_level_after)} / {format_eur(plan.safety_threshold)}"
     notes = "".join(f"\n{_alert_text(alert)}" for alert in plan.alerts)
     due = "\n\n" + _upcoming_text("À prévoir", upcoming) if upcoming else ""
+    outlook = f"\n\n{projection_line(projection)}\n<i>Simulation, pas une promesse.</i>" if projection else ""
     virements = (
         f"\n\n➡️ <b>Virements</b> : épargne {format_eur(plan.savings)} · PEA {format_eur(plan.pea)} · "
         f"compte-titres {format_eur(plan.cto)}" + (f" · pro {format_eur(plan.pro)}" if plan.pro > 0 else "")
     )
-    return f"🗓 <b>Plan de {month_name(month)}</b>\n{_pre(lines)}{coverage}{notes}{virements}{due}"
+    return f"🗓 <b>Plan de {month_name(month)}</b>\n{_pre(lines)}{coverage}{notes}{virements}{outlook}{due}"
+
+
+# ── Projection à long terme ──────────────────────────────────────────────────
+
+PROJECTION_DISCLAIMER = (
+    "<i>Simulation à partir de tes versements et de rendements supposés, avant impôts et inflation : "
+    "une estimation, pas une promesse ni un conseil en investissement.</i>"
+)
+
+
+def projection_line(projection: Projection) -> str:
+    low, mid, high = projection.scenarios
+    return (
+        f"🎯 À ce rythme, dans {projection.years} ans : ≈ {format_approx(mid.final)} "
+        f"(prudent {format_approx(low.final)} · optimiste {format_approx(high.final)})"
+    )
+
+
+def render_projection(projection: Projection) -> str:
+    low, mid, high = projection.scenarios
+    lines = [
+        _line("Placements", projection.capital),
+        _line("Versement / mois", projection.monthly),
+        _line("Horizon", Decimal(projection.years)).replace(" €", " ans").replace(",00", ""),
+        "",
+        _line("Versé au total", projection.invested),
+    ]
+    for scenario in (low, mid, high):
+        label = f"{scenario.label} {int(scenario.rate * 10000) / 100:g} %"
+        lines.append(_text_line(label, format_approx(scenario.final)))
+    gain = mid.final - projection.invested
+    lines += ["", _text_line("Gains (attendu)", format_approx(gain))]
+    text = f"<b>📈 Projection à {projection.years} ans</b>\n{_pre(lines)}"
+    text += (
+        f"\n💬 Le scénario attendu pourrait te verser ≈ {format_eur(projection.expected_income)} / mois "
+        "(retrait de 4 % par an)."
+    )
+    if projection.target_capital is not None and projection.required_monthly is not None:
+        shortfall = projection.shortfall or Decimal(0)
+        if shortfall == 0:
+            text += f"\n✅ Objectif atteint : {format_approx(projection.target_capital)} nécessaires."
+        else:
+            text += (
+                f"\n🎯 Objectif : {format_approx(projection.target_capital)} nécessaires. Il manque "
+                f"{format_approx(shortfall)} : vise ≈ {format_eur(projection.required_monthly)} / mois "
+                f"(tu en mets {format_eur(projection.monthly)})."
+            )
+    else:
+        text += "\n<i>Indique ton revenu mensuel visé dans ⚙️ Réglages pour savoir combien verser.</i>"
+    if projection.capital == 0 and projection.monthly == 0:
+        text += "\n<i>Aucun placement pour l'instant : ajoute un PEA ou un compte-titres dans 🏦 Comptes.</i>"
+    return f"{text}\n\n{PROJECTION_DISCLAIMER}"
