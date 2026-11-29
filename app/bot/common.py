@@ -33,6 +33,8 @@ class State(IntEnum):
     DEPOSITS = 14
     SETTINGS_MENU = 15
     SETTINGS_VALUE = 16
+    POINT_CONFIRM = 17
+    POINT_LINE = 18
 
 
 def text_of(update: Update) -> str:

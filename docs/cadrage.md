@@ -143,7 +143,7 @@ Une branche, une PR, une CI verte, une recette par lot (`dev-mise-en-production`
 | **L1** Catégories & types ✅ (29/11/2026) | migration + écrans charges/revenus/comptes | B1 B2 B3 | L0 | 1–1,5 j |
 | **L2** Réglages ✅ (29/11/2026) | seuil, fourchette, répartition, assistant de config | C1 C2 | L1 | 1 j |
 | **L3** Moteur du plan ✅ (29/11/2026) | `plan.py` pur + tests exhaustifs (**le lot à risque**) | D1 R1–R7 | L2 | 1,5–2 j |
-| **L4** Plan dans le point | écran du plan, confirmation, historique | D2 D3 | L3 | 1,5 j |
+| **L4** Plan dans le point ✅ (29/11/2026) | écran du plan, confirmation, historique | D2 D3 | L3 | 1,5 j |
 | **L5** Projection 20 ans | `projection.py`, 3 scénarios, écart à l'objectif | E1 E2 | L3 | 1 j |
 | **L6** Investissements pro | lignes pro, intégration au plan | F1 (F2 si D8) | L3 | 1 j |
 | **L7** Finition UX | boutons en ligne, textes, états vides, graphique | G1 | L4 | 1 j |
