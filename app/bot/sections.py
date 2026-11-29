@@ -10,6 +10,7 @@ import asyncio
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import Enum, auto
+from html import escape
 
 from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import ContextTypes
@@ -21,9 +22,10 @@ from app.bot.money import format_eur, parse_amount
 from app.bot.months import MONTH_NAMES, parse_future_month
 from app.core.accounts import AccountRepository, accounts
 from app.core.budget_settings import budget_settings
+from app.core.categories import CategoryRepository, charge_categories, income_categories
 from app.core.clock import today
 from app.core.goals import GoalRepository, goals
-from app.core.models import Frequency, StillReferencedError, add_months, first_of_month
+from app.core.models import AccountKind, Frequency, StillReferencedError, add_months, first_of_month
 from app.core.overview import load_savings_plan
 from app.core.recurring import RecurringRepository, charges, fixed_incomes
 
@@ -48,6 +50,7 @@ class Section:
     repo: Repository
     extra_buttons: tuple[str, ...] = ()
     asks_due_month: bool = False
+    categories: CategoryRepository | None = None
 
     @property
     def menu(self) -> ReplyKeyboardMarkup:
@@ -66,7 +69,7 @@ ACCOUNTS = Section(
     empty_text=f"Aucun compte pour l'instant.\nAppuie sur « {kb.BTN_ADD} » pour créer le premier.",
     positive_only=False,
     repo=accounts,
-    extra_buttons=(kb.BTN_SET_KIND,),
+    extra_buttons=(kb.BTN_SET_KIND, kb.BTN_DEPOSITS),
 )
 
 CHARGES = Section(
@@ -81,8 +84,9 @@ CHARGES = Section(
     empty_text=f"Aucune charge pour l'instant.\nAppuie sur « {kb.BTN_ADD} » pour en recenser une.",
     positive_only=True,
     repo=charges,
-    extra_buttons=(kb.BTN_DUE_MONTH,),
+    extra_buttons=(kb.BTN_DUE_MONTH, kb.BTN_CATEGORY),
     asks_due_month=True,
+    categories=charge_categories,
 )
 
 INCOMES = Section(
@@ -100,6 +104,8 @@ INCOMES = Section(
     ),
     positive_only=True,
     repo=fixed_incomes,
+    extra_buttons=(kb.BTN_CATEGORY,),
+    categories=income_categories,
 )
 
 SAVINGS = Section(
@@ -125,9 +131,16 @@ class Action(Enum):
     SET_KIND = auto()
     SET_DUE_MONTH = auto()
     SET_TARGET = auto()
+    SET_CATEGORY = auto()
+    SET_DEPOSITS = auto()
 
 
-_PICK_ACTIONS = {kb.BTN_SET_KIND: Action.SET_KIND, kb.BTN_DUE_MONTH: Action.SET_DUE_MONTH}
+_PICK_ACTIONS = {
+    kb.BTN_SET_KIND: Action.SET_KIND,
+    kb.BTN_DUE_MONTH: Action.SET_DUE_MONTH,
+    kb.BTN_CATEGORY: Action.SET_CATEGORY,
+    kb.BTN_DEPOSITS: Action.SET_DEPOSITS,
+}
 
 
 @dataclass
@@ -139,6 +152,10 @@ class Flow:
     target_name: str = ""
     new_name: str = ""
     new_amount: Decimal | None = None
+    new_kind: AccountKind | None = None
+    new_frequency: Frequency | None = None
+    new_due_month: int | None = None
+    category_choices: dict[str, int] = field(default_factory=dict)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -174,6 +191,8 @@ def _load_choices(repo: Repository, action: Action) -> dict[str, int]:
     # Nom affiché sur le bouton → identifiant : les noms sont uniques dans chaque section.
     if action is Action.SET_DUE_MONTH and isinstance(repo, RecurringRepository):
         return {item.name: item.id for item in repo.all() if item.frequency is Frequency.YEARLY}
+    if action is Action.SET_DEPOSITS and isinstance(repo, AccountRepository):
+        return {account.name: account.id for account in repo.all() if account.kind is AccountKind.PEA}
     return {entry.name: entry.id for entry in repo.all()}
 
 
@@ -255,6 +274,8 @@ async def _ask_target(update: Update, flow: Flow, action: Action) -> int:
         empty = (
             "Aucune charge annuelle : l'échéance ne concerne que les charges annuelles."
             if action is Action.SET_DUE_MONTH
+            else "Aucun PEA : classe d'abord un compte en PEA (🏷 Type)."
+            if action is Action.SET_DEPOSITS
             else section.empty_text
         )
         await reply(update, empty, section.menu)
@@ -264,8 +285,10 @@ async def _ask_target(update: Update, flow: Flow, action: Action) -> int:
     questions = {
         Action.UPDATE: f"{section.which} {section.update_verb} ?",
         Action.DELETE: f"🗑 {section.which} supprimer ?",
-        Action.SET_KIND: f"🏷 {section.which} classer (courant ou épargne) ?",
+        Action.SET_KIND: f"🏷 {section.which} classer (courant, épargne, PEA, compte-titres) ?",
         Action.SET_DUE_MONTH: f"📅 {section.which} dater ?",
+        Action.SET_CATEGORY: f"🗂 {section.which} classer ?",
+        Action.SET_DEPOSITS: "💰 Pour quel PEA ?",
     }
     await reply(update, questions[action], kb.choices(flow.choices))
     return State.PICK
@@ -301,6 +324,11 @@ async def on_pick(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if flow.action is Action.SET_DUE_MONTH:
         await reply(update, f"📅 Quel mois tombe {bold(choice)} ?", kb.DUE_MONTH)
         return State.DUE_MONTH
+    if flow.action is Action.SET_CATEGORY:
+        return await _ask_category(update, flow, f"🗂 Catégorie de {bold(choice)} ?")
+    if flow.action is Action.SET_DEPOSITS:
+        await reply(update, _deposits_prompt(choice), kb.BACK)
+        return State.DEPOSITS
     await reply(update, flow.section.update_prompt.format(name=bold(choice)), kb.BACK)
     return State.AMOUNT
 
@@ -360,8 +388,18 @@ async def on_kind(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         return State.KIND
     if flow.action is Action.SET_KIND:
         changed = await asyncio.to_thread(accounts.set_kind, _target_id(flow), kind)
+        if changed and kind is AccountKind.PEA:
+            flow.action = Action.SET_DEPOSITS
+            await reply(
+                update, f"✅ {bold(flow.target_name)} : {choice}\n\n{_deposits_prompt(flow.target_name)}", kb.BACK
+            )
+            return State.DEPOSITS
         notice = f"✅ {bold(flow.target_name)} : {choice}" if changed else _NOT_FOUND
         return await _show_section(update, context, flow.section, notice)
+    if kind is AccountKind.PEA:
+        flow.new_kind = kind
+        await reply(update, _deposits_prompt(flow.new_name), kb.BACK)
+        return State.DEPOSITS
     await asyncio.to_thread(accounts.create, flow.new_name, _new_amount(flow), kind)
     return await _created(update, context, flow)
 
@@ -379,11 +417,8 @@ async def on_frequency(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
     if frequency is Frequency.YEARLY and flow.section.asks_due_month:
         await reply(update, "📅 Quel mois tombe-t-elle ? (pour te prévenir à l'avance)", kb.DUE_MONTH)
         return State.DUE_MONTH
-    repo = flow.section.repo
-    if not isinstance(repo, RecurringRepository):
-        raise RuntimeError("Fréquence reçue hors d'une charge ou d'un revenu fixe")
-    await asyncio.to_thread(repo.create, flow.new_name, _new_amount(flow), frequency)
-    return await _created(update, context, flow)
+    flow.new_frequency = frequency
+    return await _ask_category(update, flow, "🗂 Dans quelle catégorie ?")
 
 
 async def on_due_month(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -406,8 +441,9 @@ async def on_due_month(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         when = f"en {MONTH_NAMES[due_month - 1]}" if due_month is not None else "inconnue"
         notice = f"✅ {bold(flow.target_name)} : échéance {when}" if changed else _NOT_FOUND
         return await _show_section(update, context, flow.section, notice)
-    await asyncio.to_thread(repo.create, flow.new_name, _new_amount(flow), Frequency.YEARLY, due_month)
-    return await _created(update, context, flow)
+    flow.new_frequency = Frequency.YEARLY
+    flow.new_due_month = due_month
+    return await _ask_category(update, flow, "🗂 Dans quelle catégorie ?")
 
 
 async def on_deadline(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -441,6 +477,92 @@ async def on_target(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     await asyncio.to_thread(budget_settings.set_savings_target, amount)
     notice = f"✅ Épargne visée : <b>{format_eur(amount)}</b> / mois"
     return await _show_section(update, context, flow.section, notice)
+
+
+def _deposits_prompt(name: str) -> str:
+    return (
+        f"💰 Total déjà versé sur {bold(name)} depuis son ouverture ? (0 si neuf)\n"
+        "<i>Sert au plafond de versements du PEA (150 000 €).</i>"
+    )
+
+
+async def on_deposits(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    flow = get_flow(context, Flow)
+    raw = text_of(update)
+    if raw == kb.BTN_BACK:
+        return await _show_section(update, context, flow.section)
+    deposits = parse_amount(raw)
+    if deposits is None or deposits < 0:
+        await reply(update, "❌ Montant invalide : un nombre positif ou 0, ex. 12000", kb.BACK)
+        return State.DEPOSITS
+    if flow.action is Action.ADD:
+        await asyncio.to_thread(
+            accounts.create, flow.new_name, _new_amount(flow), flow.new_kind or AccountKind.PEA, deposits
+        )
+        return await _created(update, context, flow)
+    changed = await asyncio.to_thread(accounts.set_deposits, _target_id(flow), deposits)
+    notice = f"✅ {bold(flow.target_name)} : {format_eur(deposits)} déjà versés" if changed else _NOT_FOUND
+    return await _show_section(update, context, flow.section, notice)
+
+
+async def _ask_category(update: Update, flow: Flow, question: str) -> int:
+    categories = flow.section.categories
+    if categories is None:
+        raise RuntimeError("Catégorie demandée pour une section qui n'en a pas")
+    found = await asyncio.to_thread(categories.all)
+    flow.category_choices = {category.name: category.id for category in found}
+    await reply(update, question, kb.categories(flow.category_choices))
+    return State.CATEGORY
+
+
+async def _apply_category(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, flow: Flow, category_id: int, label: str
+) -> int:
+    repo = flow.section.repo
+    if not isinstance(repo, RecurringRepository):
+        raise RuntimeError("Catégorie reçue hors d'une charge ou d'un revenu fixe")
+    if flow.action is Action.SET_CATEGORY:
+        changed = await asyncio.to_thread(repo.set_category, _target_id(flow), category_id)
+        notice = f"✅ {bold(flow.target_name)} : {escape(label)}" if changed else _NOT_FOUND
+        return await _show_section(update, context, flow.section, notice)
+    if flow.new_frequency is None:
+        raise RuntimeError("Fréquence absente à la dernière étape d'un ajout")
+    await asyncio.to_thread(
+        repo.create, flow.new_name, _new_amount(flow), flow.new_frequency, flow.new_due_month, category_id
+    )
+    return await _created(update, context, flow)
+
+
+async def on_category(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    flow = get_flow(context, Flow)
+    choice = text_of(update)
+    if choice == kb.BTN_BACK:
+        return await _show_section(update, context, flow.section)
+    if choice == kb.BTN_NEW_CATEGORY:
+        await reply(update, "🗂 Nom de la nouvelle catégorie ? (ex : Association, Famille)", kb.BACK)
+        return State.NEW_CATEGORY
+    category_id = flow.category_choices.get(choice)
+    if category_id is None:
+        await reply(update, "Choisis une catégorie avec les boutons 👇", kb.categories(flow.category_choices))
+        return State.CATEGORY
+    return await _apply_category(update, context, flow, category_id, choice)
+
+
+async def on_new_category(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    flow = get_flow(context, Flow)
+    raw = text_of(update)
+    categories = flow.section.categories
+    if raw == kb.BTN_BACK or categories is None:
+        return await _show_section(update, context, flow.section)
+    name = _clean_name(raw)
+    error = _name_error(name)
+    if error is None and await asyncio.to_thread(categories.name_exists, name):
+        error = "❌ Cette catégorie existe déjà, choisis-la dans la liste."
+    if error is not None:
+        await reply(update, error, kb.BACK)
+        return State.NEW_CATEGORY
+    created = await asyncio.to_thread(categories.create, name)
+    return await _apply_category(update, context, flow, created.id, created.name)
 
 
 async def on_confirm_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:

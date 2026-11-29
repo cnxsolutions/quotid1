@@ -21,6 +21,7 @@ from app.core.models import (
     charges_due,
     closed_month,
     month_diff,
+    monthly_by_category,
     monthly_total,
     months_between,
     provisions,
@@ -268,3 +269,26 @@ def test_progress_tracks_spending_since_the_last_point():
     assert progress.status is ProgressStatus.TRACKED
     assert progress.spent == D("300")
     assert progress.remaining == D("1900")  # 2500 − 300 d'épargne − 300 dépensés
+
+
+# ── Catégories et types de compte ────────────────────────────────────────────
+
+
+def test_investment_kinds_are_pea_and_cto_only():
+    assert AccountKind.PEA.is_investment and AccountKind.CTO.is_investment
+    assert not AccountKind.CURRENT.is_investment and not AccountKind.SAVINGS.is_investment
+
+
+def test_monthly_by_category_smooths_yearly_items_and_puts_uncategorized_last():
+    items = [
+        RecurringItem(1, "Loyer", D("800"), Frequency.MONTHLY, category="Personnelle"),
+        RecurringItem(2, "Assurance pro", D("600"), Frequency.YEARLY, due_month=3, category="Professionnelle"),
+        RecurringItem(3, "Logiciel", D("30"), Frequency.MONTHLY, category="Professionnelle"),
+        RecurringItem(4, "Divers", D("10"), Frequency.MONTHLY),
+    ]
+    assert monthly_by_category(items) == {
+        "Personnelle": D("800"),
+        "Professionnelle": D("80"),
+        "Sans catégorie": D("10"),
+    }
+    assert monthly_by_category([]) == {}

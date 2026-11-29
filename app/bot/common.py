@@ -28,6 +28,9 @@ class State(IntEnum):
     TARGET = 9
     POINT_BALANCE = 10
     POINT_INCOME = 11
+    CATEGORY = 12
+    NEW_CATEGORY = 13
+    DEPOSITS = 14
 
 
 def text_of(update: Update) -> str:

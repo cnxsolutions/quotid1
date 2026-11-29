@@ -17,6 +17,9 @@ BTN_UPDATE_BALANCE = "🔄 Mettre à jour"
 BTN_EDIT = "✏️ Modifier"
 BTN_SET_KIND = "🏷 Type"
 BTN_DUE_MONTH = "📅 Échéance"
+BTN_CATEGORY = "🗂 Catégorie"
+BTN_NEW_CATEGORY = "➕ Nouvelle catégorie"
+BTN_DEPOSITS = "💰 Versements"
 BTN_MONTHLY_TARGET = "💶 Épargne / mois"
 BTN_DELETE = "🗑 Supprimer"
 BTN_BACK = "⬅️ Retour"
@@ -25,7 +28,14 @@ BTN_KEEP = "❌ Non, garder"
 
 BTN_KIND_CURRENT = "💳 Courant"
 BTN_KIND_SAVINGS = "🐷 Épargne"
-KIND_BY_LABEL = {BTN_KIND_CURRENT: AccountKind.CURRENT, BTN_KIND_SAVINGS: AccountKind.SAVINGS}
+BTN_KIND_PEA = "📈 PEA"
+BTN_KIND_CTO = "💹 Compte-titres"
+KIND_BY_LABEL = {
+    BTN_KIND_CURRENT: AccountKind.CURRENT,
+    BTN_KIND_SAVINGS: AccountKind.SAVINGS,
+    BTN_KIND_PEA: AccountKind.PEA,
+    BTN_KIND_CTO: AccountKind.CTO,
+}
 
 BTN_UNCHANGED = "✅ Inchangé"
 BTN_CANCEL_POINT = "❌ Annuler le point"
@@ -52,6 +62,9 @@ RESERVED_LABELS = frozenset(
         BTN_EDIT,
         BTN_SET_KIND,
         BTN_DUE_MONTH,
+        BTN_CATEGORY,
+        BTN_NEW_CATEGORY,
+        BTN_DEPOSITS,
         BTN_MONTHLY_TARGET,
         BTN_DELETE,
         BTN_BACK,
@@ -76,7 +89,8 @@ MAIN = _keyboard([[BTN_POINT, BTN_OVERVIEW], [BTN_ACCOUNTS, BTN_CHARGES], [BTN_I
 BACK = _keyboard([[BTN_BACK]])
 CONFIRM_DELETE = _keyboard([[BTN_CONFIRM_DELETE, BTN_KEEP]])
 FREQUENCY = _keyboard([FREQUENCY_LABELS, [BTN_BACK]])
-KIND = _keyboard([list(KIND_BY_LABEL), [BTN_BACK]])
+_KIND_LABELS = list(KIND_BY_LABEL)
+KIND = _keyboard([_KIND_LABELS[:2], _KIND_LABELS[2:], [BTN_BACK]])
 POINT_BALANCE = _keyboard([[BTN_UNCHANGED], [BTN_CANCEL_POINT]])
 _MONTH_LABELS = list(DUE_MONTH_BY_LABEL)
 DUE_MONTH = _keyboard([_MONTH_LABELS[i : i + 3] for i in range(0, 12, 3)] + [[BTN_UNKNOWN_MONTH], [BTN_BACK]])
@@ -87,6 +101,12 @@ def section_menu(update_button: str, extra_buttons: tuple[str, ...] = ()) -> Rep
     if extra_buttons:
         return _keyboard([[update_button, BTN_ADD], [*extra_buttons, BTN_DELETE], [BTN_BACK]])
     return _keyboard([[update_button, BTN_ADD], [BTN_DELETE, BTN_BACK]])
+
+
+def categories(names: Iterable[str]) -> ReplyKeyboardMarkup:
+    labels = list(names)
+    rows = [labels[i : i + 2] for i in range(0, len(labels), 2)]
+    return _keyboard([*rows, [BTN_NEW_CATEGORY], [BTN_BACK]])
 
 
 def choices(names: Iterable[str]) -> ReplyKeyboardMarkup:
