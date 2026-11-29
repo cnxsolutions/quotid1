@@ -1,7 +1,9 @@
 # Quotid1
 
 Bot Telegram personnel de budget : l'utilisateur relève ses soldes une fois par mois (le « point »), les dépenses
-s'en déduisent. Évolution en cours : plan d'investissement mensuel (voir `docs/cadrage.md`, lots L0 → L7).
+s'en déduisent, et le bot propose le **plan du mois** (sécurité, PEA / compte-titres, investissements pro).
+Cadrage et décisions : `docs/cadrage.md` ; routine d'usage : `docs/guide-utilisateur.md` ; mise en production et
+migrations : `docs/deploiement.md`.
 
 Règles d'ingénierie : skill `dev-fondamentaux`, cadrage : `dev-cadrage`, livraison : `dev-mise-en-production`
 (dépôt `cnxsolutions/claude-setup`).
@@ -20,8 +22,10 @@ python main.py                          # lance le bot (nécessite .env)
 
 ## Architecture
 
-- `app/core/` : domaine et dépôts Supabase. `models.py`, `savings.py` (et les futurs `plan.py`, `projection.py`) sont
-  **purs** : aucun accès réseau, aucune dépendance Telegram. Toute règle métier vit là, pas dans le bot.
+- `app/core/` : domaine et dépôts Supabase. `models.py`, `savings.py`, `plan.py` (moteur du plan mensuel),
+  `projection.py` et `onboarding.py` sont **purs** : aucun accès réseau, aucune dépendance Telegram. Toute règle métier
+  vit là, pas dans le bot. `monthly_point.py` orchestre le point (bilan + plan) ; `plans.py`, `invest_settings.py`,
+  `pro_investments.py`, `categories.py` sont des dépôts Supabase.
 - `app/bot/` : Telegram uniquement (menus, saisie, rendu HTML). Pas de calcul métier.
 - `migrations/` : SQL manuel, à jouer dans Supabase > SQL Editor **avant** de merger la PR qui en dépend.
 
@@ -29,7 +33,10 @@ python main.py                          # lance le bot (nécessite .env)
 
 - Montants en `Decimal`, arrondis au centime par `to_cents`. Jamais de `float`.
 - Un mois = la date de son premier jour. La paie tombe en fin de mois : `closed_month` fixe le mois clôturé.
-- L'utilisateur ne saisit jamais ses dépenses : `dépensé = revenus reçus − évolution du total des comptes`.
+- L'utilisateur ne saisit jamais ses dépenses : `dépensé = revenus reçus − épargné`, où `épargné` = évolution des comptes
+  hors placements + versements confirmés sur PEA / compte-titres. Les plus-values de bourse n'y entrent pas.
+- Le plan ne propose jamais un montant négatif ; si le salaire ne couvre pas charges + provisions + vie courante, rien
+  n'est investi. Toute projection affiche trois scénarios et la mention « simulation, pas une promesse ».
 - Charges et revenus fixes sont informatifs : ils ne modifient jamais un solde.
 - Une migration déjà jouée ne se modifie pas (en écrire une nouvelle) ; colonne ajoutée = nullable ou avec défaut ;
   scripts idempotents (`IF NOT EXISTS`, `CREATE OR REPLACE`).

@@ -1,6 +1,6 @@
 # Cadrage — Quotid1 v2 : le plan d'investissement mensuel
 
-> Statut : **brouillon à valider** (29/11/2026) — D1, D2, D4, D6 tranchées ; D3, D5, D7–D12 en attente (la recommandation s'applique par défaut). Aucune ligne de code avant ta validation.
+> Statut : **livré** (29/11/2026) — lots L0 à L7 faits. Décisions D1, D2, D4, D6 tranchées par l'utilisateur ; D3, D5, D7–D12 : recommandation appliquée par défaut. Reste après la V1 : F2 (retour sur investissement pro), fiscalité estimée (D10), assurance-vie, page web.
 > Méthode : `dev-cadrage` + `dev-fondamentaux` (dépôt `cnxsolutions/claude-setup`).
 > Référence figée : `main` @ `171d7bb` (« Recentre le bot : comptes, charges, revenus fixes, point mensuel et épargne »).
 
@@ -68,7 +68,7 @@ hypothèses modifiables**, jamais une promesse ni un conseil en investissement.
 | E2 | Écart à l'objectif à 20 ans et **versement mensuel nécessaire** pour l'atteindre | L5 |
 | F1 | **Investissements pro** (Google Ads, outils, formation…) : budget mensuel par ligne, dépensé réel | L6 |
 | F2 | Retour sur investissement pro (recette attribuée / dépensé) — *après la V1 si D8 = non* | L6 |
-| G1 | UX : menus à boutons en ligne, assistant de première configuration, textes courts, états vides utiles | L7 |
+| G1 | UX : accueil guidé (premiers pas), vue globale enrichie, guide d'usage — le clavier à boutons est conservé (décision 29/11/2026), pas de boutons en ligne : assistant de première configuration, textes courts, états vides utiles | L7 |
 
 ## 3. Règles métier (à trancher ou à tester à la lettre)
 
@@ -146,7 +146,7 @@ Une branche, une PR, une CI verte, une recette par lot (`dev-mise-en-production`
 | **L4** Plan dans le point ✅ (29/11/2026) | écran du plan, confirmation, historique | D2 D3 | L3 | 1,5 j |
 | **L5** Projection 20 ans ✅ (29/11/2026) | `projection.py`, 3 scénarios, écart à l'objectif | E1 E2 | L3 | 1 j |
 | **L6** Investissements pro ✅ (29/11/2026) | lignes pro, intégration au plan | F1 (F2 si D8) | L3 | 1 j |
-| **L7** Finition UX | boutons en ligne, textes, états vides, graphique | G1 | L4 | 1 j |
+| **L7** Finition UX ✅ (29/11/2026) | accueil guidé, vue globale enrichie, guide d'usage (graphique livré en L5, boutons en ligne écartés) | G1 | L4 | 1 j |
 
 **Si le délai serre, on coupe** : F2, le graphique de L7, l'assurance-vie.
 **Ne se coupe jamais** : tests du moteur (R2, R3, R6, R7), migrations idempotentes, aucun secret commité, aucun montant
