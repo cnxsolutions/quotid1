@@ -299,6 +299,7 @@ class Overview:
     charges: tuple[RecurringItem, ...]
     savings_target: Decimal
     last_checkpoint: Checkpoint | None
+    last_plan: dict[str, Decimal] | None = None  # lignes du dernier plan (PEA, CTO, sécurité, pro…)
 
     @property
     def is_empty(self) -> bool:

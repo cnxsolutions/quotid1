@@ -27,6 +27,7 @@ from app.core.models import (
     total_balance,
 )
 from app.core.monthly_point import PointDraft, PointOutcome
+from app.core.onboarding import Step, next_step
 from app.core.plan import Alert, AlertKind, MonthlyPlan
 from app.core.plans import PlanRecord
 from app.core.pro_investments import ProInvestment
@@ -182,6 +183,16 @@ def render_overview(overview: Overview, today: date) -> str:
         _line("Épargne visée", -overview.savings_target),
         _line("Vie courante", overview.living_budget),
     ]
+    plan = overview.last_plan
+    if plan is not None:
+        lines += [
+            "",
+            "DERNIER PLAN",
+            _line("Investi", plan.get("pea", Decimal(0)) + plan.get("cto", Decimal(0))),
+            _line("Épargne", plan.get("savings", Decimal(0))),
+        ]
+        if plan.get("pro", Decimal(0)) > 0:
+            lines.append(_line("Pro", plan["pro"]))
     text = f"{title}\n{_pre(lines)}"
     if overview.living_budget < 0:
         text += "\n⚠️ Tes charges et ton épargne visée dépassent tes revenus fixes."
@@ -570,4 +581,18 @@ def render_pro(title: str, items: list[ProInvestment], empty_text: str) -> str:
         f"<b>{title}</b>\n{_pre(lines)}\n"
         "<i>Ce budget entre dans ton plan du mois, après l'investissement minimum. "
         "Au point suivant, tu confirmes ce qui a vraiment été dépensé.</i>"
+    )
+
+
+# ── Accueil ──────────────────────────────────────────────────────────────────
+
+
+def render_home(steps: list[Step]) -> str:
+    pending = next_step(steps)
+    if pending is None:
+        return "🏠 <b>Menu principal</b>\n<i>Chaque fin de mois : 📍 Point du mois, puis suis le plan.</i>"
+    lines = [f"{'✅' if step.done else '⬜'} {step.label}" for step in steps]
+    return (
+        "🏠 <b>Premiers pas</b>\n" + "\n".join(lines) + f"\n\n👉 Prochaine étape : <b>{pending.where}</b>"
+        f" — {pending.label[0].lower()}{pending.label[1:]}."
     )
