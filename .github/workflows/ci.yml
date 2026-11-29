@@ -43,6 +43,10 @@ jobs:
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/quotid1' }}
           DEPLOY_SERVICE: ${{ vars.DEPLOY_SERVICE || 'quotid1' }}
         run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_KEY" ]; then
+            echo "::notice::Secrets SSH absents : déploiement ignoré (voir docs/deploiement.md)."
+            exit 0
+          fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
