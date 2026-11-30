@@ -11,7 +11,7 @@ from app.core.rows import Row, as_decimal, as_int, as_optional_date, as_optional
 from app.core.tables import delete_by_id, name_exists
 
 _TABLE = "accounts"
-_COLUMNS = "id, name, kind, balance, previous_balance, balance_updated_on"
+_COLUMNS = "id, name, kind, balance, previous_balance, balance_updated_on, cumulative_deposits"
 _MAX_ROWS = 100
 _FOREIGN_KEY_VIOLATION = "23503"
 
@@ -24,6 +24,7 @@ def _to_account(row: Row) -> Account:
         balance=as_decimal(row["balance"]),
         previous_balance=as_optional_decimal(row["previous_balance"]),
         updated_on=as_optional_date(row["balance_updated_on"]),
+        deposits=as_optional_decimal(row["cumulative_deposits"]),
     )
 
 
@@ -35,23 +36,25 @@ class AccountRepository:
     def name_exists(self, name: str) -> bool:
         return name_exists(_TABLE, name)
 
-    def create(self, name: str, balance: Decimal, kind: AccountKind) -> Account:
-        rows: list[Row] = (
-            supabase.table(_TABLE)
-            .insert(
-                {
-                    "name": name,
-                    "kind": kind.value,
-                    # initial_balance garde le solde d'ouverture, balance évolue ensuite.
-                    "initial_balance": str(balance),
-                    "balance": str(balance),
-                    "balance_updated_on": today().isoformat(),
-                }
-            )
-            .execute()
-            .data
-        )
+    def create(self, name: str, balance: Decimal, kind: AccountKind, deposits: Decimal | None = None) -> Account:
+        row: Row = {
+            "name": name,
+            "kind": kind.value,
+            # initial_balance garde le solde d'ouverture, balance évolue ensuite.
+            "initial_balance": str(balance),
+            "balance": str(balance),
+            "balance_updated_on": today().isoformat(),
+        }
+        if deposits is not None:
+            row["cumulative_deposits"] = str(deposits)
+        rows: list[Row] = supabase.table(_TABLE).insert(row).execute().data
         return _to_account(rows[0])
+
+    def set_deposits(self, account_id: int, deposits: Decimal) -> bool:
+        rows: list[Row] = (
+            supabase.table(_TABLE).update({"cumulative_deposits": str(deposits)}).eq("id", account_id).execute().data
+        )
+        return bool(rows)
 
     def set_kind(self, account_id: int, kind: AccountKind) -> bool:
         rows: list[Row] = supabase.table(_TABLE).update({"kind": kind.value}).eq("id", account_id).execute().data

@@ -10,18 +10,23 @@ from telegram.ext import ContextTypes, ConversationHandler
 
 from app.bot import keyboards as kb
 from app.bot import views
+from app.bot.chart import render_chart
 from app.bot.common import State, get_flow, reply, set_flow, show_main_menu, text_of
 from app.bot.money import format_eur, parse_amount
 from app.core.clock import today
 from app.core.models import ZERO, Account, closed_month
 from app.core.monthly_point import PointDraft, is_point_done, prepare_point, save_point, upcoming_charges
-from app.core.overview import load_overview
+from app.core.overview import load_overview, load_projection
+from app.core.plan import CONFIRMABLE
 
 
 @dataclass
 class PointFlow:
     draft: PointDraft
     balances: dict[int, Decimal] = field(default_factory=dict)
+    confirmed: dict[str, Decimal] = field(default_factory=dict)  # virements du plan précédent
+    adjusting: list[str] = field(default_factory=list)  # lignes restant à saisir
+    asking_line: str | None = None
 
     @property
     def current_account(self) -> Account | None:
@@ -45,6 +50,19 @@ async def show_overview(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
     return ConversationHandler.END
 
 
+async def show_projection(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    set_flow(context, None)
+    projection = await asyncio.to_thread(load_projection)
+    await reply(update, views.render_projection(projection), kb.MAIN)
+    message = update.effective_message
+    if message is not None and (projection.capital > 0 or projection.monthly > 0):
+        image = await asyncio.to_thread(render_chart, projection)
+        await message.reply_photo(
+            photo=image, caption=f"Projection à {projection.years} ans · simulation, pas une promesse"
+        )
+    return ConversationHandler.END
+
+
 # ── Point du mois ────────────────────────────────────────────────────────────
 
 
@@ -56,7 +74,63 @@ async def start_point(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         )
     flow = PointFlow(draft)
     set_flow(context, flow)
-    return await _ask_next(update, context, flow, views.render_point_intro(draft))
+    intro = views.render_point_intro(draft)
+    if draft.needs_confirmation and draft.previous_plan is not None:
+        await reply(update, f"{intro}\n\n{views.render_plan_confirmation(draft.previous_plan)}", kb.POINT_CONFIRM)
+        return State.POINT_CONFIRM
+    return await _ask_next(update, context, flow, intro)
+
+
+async def on_point_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    flow = get_flow(context, PointFlow)
+    raw = text_of(update)
+    plan = flow.draft.previous_plan
+    if raw == kb.BTN_CANCEL_POINT:
+        return await _cancel_point(update, context)
+    if plan is None:
+        raise RuntimeError("Confirmation reçue sans plan précédent")
+    if raw == kb.BTN_CONFIRM_PLAN:
+        flow.confirmed = {key: plan.planned(key) for key in CONFIRMABLE}
+        return await _ask_next(update, context, flow, "✓ Virements confirmés.")
+    if raw == kb.BTN_ADJUST_PLAN:
+        flow.adjusting = [key for key in CONFIRMABLE if plan.planned(key) > 0]
+        flow.confirmed = {key: ZERO for key in CONFIRMABLE}
+        if not flow.adjusting:
+            return await _ask_next(update, context, flow, "✓ Aucun virement prévu.")
+        return await _ask_line(update, flow)
+    await reply(update, "Réponds avec les boutons 👇", kb.POINT_CONFIRM)
+    return State.POINT_CONFIRM
+
+
+async def _ask_line(update: Update, flow: PointFlow) -> int:
+    plan = flow.draft.previous_plan
+    if plan is None:
+        raise RuntimeError("Ligne demandée sans plan précédent")
+    flow.asking_line = flow.adjusting.pop(0)
+    planned = plan.planned(flow.asking_line)
+    await reply(update, views.render_line_prompt(flow.asking_line, planned), kb.point_line(f"✅ {format_eur(planned)}"))
+    return State.POINT_LINE
+
+
+async def on_point_line(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    flow = get_flow(context, PointFlow)
+    raw = text_of(update)
+    plan = flow.draft.previous_plan
+    if raw == kb.BTN_CANCEL_POINT:
+        return await _cancel_point(update, context)
+    if plan is None or flow.asking_line is None:
+        raise RuntimeError("Montant reçu sans ligne de plan en cours")
+    planned = plan.planned(flow.asking_line)
+    amount = planned if raw == f"✅ {format_eur(planned)}" else parse_amount(raw)
+    if amount is None or amount < 0:
+        await reply(
+            update, "❌ Montant invalide : un nombre positif ou 0, ex. 350", kb.point_line(f"✅ {format_eur(planned)}")
+        )
+        return State.POINT_LINE
+    flow.confirmed[flow.asking_line] = amount
+    if flow.adjusting:
+        return await _ask_line(update, flow)
+    return await _ask_next(update, context, flow, "✓ Virements enregistrés.")
 
 
 async def _ask_next(update: Update, context: ContextTypes.DEFAULT_TYPE, flow: PointFlow, prefix: str) -> int:
@@ -66,9 +140,6 @@ async def _ask_next(update: Update, context: ContextTypes.DEFAULT_TYPE, flow: Po
         question = views.render_point_account(account, position, len(flow.draft.accounts), today())
         await reply(update, f"{prefix}\n\n{question}", kb.POINT_BALANCE)
         return State.POINT_BALANCE
-    if flow.draft.previous is None:
-        # Premier point : pas de bilan possible, les revenus de la période ne servent à rien.
-        return await _finish_point(update, context, flow, ZERO)
     question = views.render_point_income(flow.draft, today())
     await reply(update, f"{prefix}\n\n{question}", kb.point_income(flow.income_button))
     return State.POINT_INCOME
@@ -108,7 +179,7 @@ async def on_point_income(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 async def _finish_point(update: Update, context: ContextTypes.DEFAULT_TYPE, flow: PointFlow, income: Decimal) -> int:
     day = today()
-    outcome = await asyncio.to_thread(save_point, flow.draft, day, flow.balances, income)
+    outcome = await asyncio.to_thread(save_point, flow.draft, day, flow.balances, income, flow.confirmed or None)
     return await show_main_menu(update, context, views.render_point_outcome(outcome, day))
 
 

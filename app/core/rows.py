@@ -2,8 +2,9 @@
 
 from datetime import date
 from decimal import Decimal
+from typing import TypeAlias, Union
 
-JsonValue = str | int | float | bool | None
+JsonValue: TypeAlias = Union[str, int, float, bool, dict[str, "JsonValue"], None]  # noqa: UP007
 Row = dict[str, JsonValue]
 
 
@@ -28,6 +29,15 @@ def as_decimal(value: JsonValue) -> Decimal:
 
 def as_optional_decimal(value: JsonValue) -> Decimal | None:
     return None if value is None else as_decimal(value)
+
+
+def as_embedded_name(value: JsonValue) -> str | None:
+    """Nom d'une ressource intégrée (`category:categories(name)`) ; None si la relation est vide."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise TypeError(f"Objet attendu, reçu {value!r}")
+    return as_str(value["name"])
 
 
 def as_date(value: JsonValue) -> date:

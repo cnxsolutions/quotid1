@@ -1,5 +1,7 @@
 """Briques partagées par tous les parcours : états, réponses, saisie en cours, menu principal."""
 
+import asyncio
+import logging
 from enum import IntEnum
 from html import escape
 from typing import TypeVar
@@ -11,6 +13,8 @@ from telegram.ext import ContextTypes, ConversationHandler
 from app.bot import keyboards as kb
 
 FlowT = TypeVar("FlowT")
+
+logger = logging.getLogger(__name__)
 
 _FLOW_KEY = "flow"
 
@@ -28,6 +32,13 @@ class State(IntEnum):
     TARGET = 9
     POINT_BALANCE = 10
     POINT_INCOME = 11
+    CATEGORY = 12
+    NEW_CATEGORY = 13
+    DEPOSITS = 14
+    SETTINGS_MENU = 15
+    SETTINGS_VALUE = 16
+    POINT_CONFIRM = 17
+    POINT_LINE = 18
 
 
 def text_of(update: Update) -> str:
@@ -68,5 +79,18 @@ def set_flow(context: ContextTypes.DEFAULT_TYPE, flow: object | None) -> None:
 
 async def show_main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE, text: str | None = None) -> int:
     set_flow(context, None)
-    await reply(update, text if text is not None else "🏠 <b>Menu principal</b>", kb.MAIN)
+    await reply(update, text if text is not None else await _home_text(), kb.MAIN)
     return ConversationHandler.END
+
+
+async def _home_text() -> str:
+    # Import local : views dépend de la couche core, common est importé partout.
+    from app.bot import views
+    from app.core.overview import load_steps
+
+    try:
+        return views.render_home(await asyncio.to_thread(load_steps))
+    except Exception:
+        # Le menu doit rester utilisable si la base ne répond pas ; l'erreur est journalisée, pas avalée.
+        logger.exception("Chargement des premiers pas impossible")
+        return "🏠 <b>Menu principal</b>"

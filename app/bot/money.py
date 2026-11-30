@@ -20,6 +20,13 @@ def parse_amount(text: str) -> Decimal | None:
     return value.quantize(_CENT, rounding=ROUND_HALF_UP)
 
 
+def format_approx(value: Decimal) -> str:
+    """Montant arrondi pour une projection : « 205 500 € » (à la centaine au-delà de 10 000 €, sinon à la dizaine)."""
+    step = Decimal(100) if abs(value) >= 10_000 else Decimal(10)
+    rounded = (value / step).quantize(Decimal(1), rounding=ROUND_HALF_UP) * step
+    return format_eur(rounded).replace(",00", "")
+
+
 def format_eur(value: Decimal, *, signed: bool = False) -> str:
     rounded = value.quantize(_CENT, rounding=ROUND_HALF_UP)
     if rounded < 0:
