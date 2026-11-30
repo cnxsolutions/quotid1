@@ -11,8 +11,9 @@ Règles d'ingénierie : skill `dev-fondamentaux`, cadrage : `dev-cadrage`, livra
 ## Commandes
 
 ```bash
-# Python 3.10+ requis (le code utilise `X | None`) ; 3.12 en CI
-python3.12 -m venv .venv && source .venv/bin/activate
+# Python 3.10 : version de la production (Oracle) et de la CI. Ne rien utiliser de plus récent
+# (pas de `type X = …`, pas de `typing.Self`, dépendances compatibles 3.10).
+python3.10 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 
 ruff check . && ruff format --check .   # exactement ce que lance la CI
