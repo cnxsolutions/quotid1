@@ -98,3 +98,12 @@ déploiement qu'après les avoir toutes jouées**.
 | L2 | `migrations/2026_11_reglages_investissement.sql` |
 | L4 | `migrations/2026_11_plan_mensuel.sql` (remplace `record_checkpoint`) |
 | L6 | `migrations/2026_11_investissements_pro.sql` |
+
+## 7. Lancer un déploiement à la main
+
+```bash
+gh workflow run CI --ref main        # lance les contrôles puis le déploiement sur main
+gh run watch                         # suivre le déroulement
+```
+Le déploiement ne s'exécute que sur `main`. Il vérifie que le service est actif ET qu'il n'a redémarré aucune fois
+pendant 15 secondes (le service est en `Restart=always` : un bot qui plante serait relancé et paraîtrait « actif »).
