@@ -15,11 +15,14 @@ cd "$dir"
 previous="$(git rev-parse HEAD)"
 
 install_and_restart() {
-    .venv/bin/pip install --quiet -r requirements.txt
+    # `set -e` est ignoré dans une fonction appelée par `if` : chaque échec doit renvoyer 1 explicitement.
+    .venv/bin/pip install --quiet -r requirements.txt || return 1
     # Une seule instance à la fois : le bot (polling Telegram) et son rappel mensuel en mémoire ne supportent pas la double exécution.
-    sudo systemctl restart "$service"
-    sleep 10
-    systemctl is-active --quiet "$service"
+    sudo systemctl restart "$service" || return 1
+    sleep 15
+    # Avec Restart=always, un bot qui plante est relancé : « actif » ne suffit pas, il ne doit avoir redémarré aucune fois.
+    systemctl is-active --quiet "$service" || return 1
+    [ "$(systemctl show -p NRestarts --value "$service")" = "0" ]
 }
 
 git fetch --quiet origin
