@@ -2,8 +2,9 @@
 
 from datetime import date
 from decimal import Decimal
+from typing import TypeAlias, Union
 
-type JsonValue = str | int | float | bool | dict[str, JsonValue] | None
+JsonValue: TypeAlias = Union[str, int, float, bool, dict[str, "JsonValue"], None]  # noqa: UP007
 Row = dict[str, JsonValue]
 
 
