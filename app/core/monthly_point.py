@@ -1,7 +1,7 @@
 """Point du mois : relever tous les soldes, puis en déduire dépenses et épargne, et proposer le plan du mois."""
 
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
@@ -175,6 +175,38 @@ def _final_balances(draft: PointDraft, balances: dict[int, Decimal]) -> dict[int
     return {account.id: balances.get(account.id, account.balance) for account in draft.accounts}
 
 
+def _fresh_review(
+    draft: PointDraft,
+    day: date,
+    balances: dict[int, Decimal],
+    income: Decimal,
+    savings_target: Decimal,
+    actual: dict[str, Decimal] | None,
+) -> MonthReview | None:
+    """Bilan du point en cours, calculé avant l'enregistrement avec les mêmes valeurs que le relevé."""
+    if draft.previous is None:
+        return None
+    final = _final_balances(draft, balances)
+    months = draft.covered_months
+    kinds = {account.id: account.kind for account in draft.accounts}
+    preview = Checkpoint(
+        month=draft.month,
+        taken_on=day,
+        total_balance=sum(final.values(), ZERO),
+        income=income,
+        fixed_incomes=draft.monthly_fixed_incomes,
+        charges=draft.monthly_charges,
+        savings_target=savings_target,
+        savings_balance=sum((v for a, v in final.items() if kinds[a] is AccountKind.SAVINGS), ZERO),
+        charges_due=charges_due(draft.charges, months),
+        provisions=provisions(draft.charges, months),
+        invest_balance=sum((v for a, v in final.items() if kinds[a].is_investment), ZERO),
+        invest_deposits=None if actual is None else actual.get("pea", ZERO) + actual.get("cto", ZERO),
+        pro_spent=None if actual is None else actual.get("pro", ZERO),
+    )
+    return MonthReview(previous=draft.previous, current=preview)
+
+
 def _confirmed_amounts(draft: PointDraft, chosen: dict[str, Decimal] | None) -> dict[str, Decimal] | None:
     """Virements du plan précédent : ceux déjà confirmés, sinon ceux que l'utilisateur vient de confirmer."""
     if draft.previous_plan is None:
@@ -195,13 +227,18 @@ def save_point(
     actual = _confirmed_amounts(draft, confirmed)
     deposits = (actual.get("pea", ZERO) + actual.get("cto", ZERO)) if actual is not None else None
     pro_spent = actual.get("pro", ZERO) if actual is not None else None
-    plan = build_plan(plan_inputs(draft, balances, income, actual.get("pea", ZERO) if actual is not None else ZERO))
     # Objectif d'épargne du mois écoulé : ce que le plan précédent prévoyait de mettre de côté et d'investir.
     previous_plan = draft.previous_plan
     savings_target = (
         previous_plan.planned("safety") + previous_plan.planned("pea") + previous_plan.planned("cto")
         if previous_plan is not None
         else draft.savings_target
+    )
+    # Le bilan qui vient d'être mesuré est la meilleure estimation de la vie courante : il alimente le plan.
+    fresh = _fresh_review(draft, day, balances, income, savings_target, actual)
+    planning_draft = replace(draft, reviews=(fresh, *draft.reviews) if fresh is not None else draft.reviews)
+    plan = build_plan(
+        plan_inputs(planning_draft, balances, income, actual.get("pea", ZERO) if actual is not None else ZERO)
     )
     to_confirm = confirmed if previous_plan is not None and not previous_plan.confirmed else None
     checkpoint = checkpoints.record(

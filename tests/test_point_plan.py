@@ -212,3 +212,18 @@ def test_outcome_carries_a_projection_from_the_invested_balances(fake: FakeCheck
     assert outcome.projection is not None
     assert outcome.projection.capital == D("9000")  # le PEA, nouveau solde
     assert outcome.plan is not None and outcome.projection.monthly == outcome.plan.invest
+
+
+def test_the_plan_uses_the_living_expenses_just_measured_in_the_bilan(fake: FakeCheckpoints):
+    # Pas de réglage de vie courante ni d'ancien bilan : seul le bilan du point en cours peut l'estimer.
+    previous = point(date(2026, 10, 1), "13000", "8000")
+    outcome = save_point(draft(previous=previous, settings=InvestSettings()), date(2026, 12, 1), {}, D("5000"), None)
+    assert outcome.plan is not None
+    # revenus 5 000 − épargné 1 000 = 4 000 dépensés, dont 2 200 de charges (loyer + impôt annuel de novembre)
+    assert outcome.plan.living == D("1800.00")
+    assert not outcome.plan.has(AlertKind.NO_LIVING_ESTIMATE)
+
+
+def test_the_first_point_still_flags_unknown_living_expenses(fake: FakeCheckpoints):
+    outcome = save_point(draft(previous=None, settings=InvestSettings()), date(2026, 12, 1), {}, D("2800"))
+    assert outcome.plan is not None and outcome.plan.has(AlertKind.NO_LIVING_ESTIMATE)
