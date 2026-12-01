@@ -17,7 +17,8 @@ from app.core.invest_settings import InvestSettings, SafetyMode
 from app.core.models import MONTHS_PER_YEAR, ZERO, MonthReview, RecurringItem, to_cents
 
 PEA_CEILING = Decimal("150000")  # plafond de versements du PEA
-LIVING_WINDOW = 3  # nombre de bilans moyennés pour estimer la vie courante
+LIVING_WINDOW = 3  # nombre de bilans moyennés pour estimer le quotidien
+MIN_REVIEW_DAYS = 25  # en dessous, un bilan ne couvre pas un mois : il est ignoré pour estimer le quotidien
 
 # Lignes que l'utilisateur confirme au point suivant (D12) : épargne = provisions + remontée de sécurité.
 CONFIRMABLE = ("savings", "pea", "cto", "pro")
@@ -83,10 +84,6 @@ class MonthlyPlan:
     @property
     def allocated(self) -> Decimal:
         return self.charges + self.provisions + self.living + self.safety + self.invest + self.pro + self.free
-
-    def amounts(self) -> dict[str, Decimal]:
-        """Montants à confirmer au point suivant."""
-        return {"savings": self.savings, "pea": self.pea, "cto": self.cto, "pro": self.pro}
 
     def has(self, kind: AlertKind) -> bool:
         return any(alert.kind is kind for alert in self.alerts)
@@ -196,7 +193,7 @@ def estimate_living(reviews: Sequence[MonthReview], configured: Decimal | None) 
     ancien). Renvoie (montant, connu)."""
     if configured is not None:
         return configured, True
-    recent = reviews[:LIVING_WINDOW]
+    recent = [review for review in reviews if review.days >= MIN_REVIEW_DAYS][:LIVING_WINDOW]
     if not recent:
         return ZERO, False
     monthly = [max(review.living, ZERO) / review.months for review in recent]

@@ -221,6 +221,11 @@ class MonthReview:
         return months_between(self.previous.month, self.current.month)
 
     @property
+    def days(self) -> int:
+        """Durée réellement couverte par le bilan : un bilan trop court ne dit rien sur un mois entier."""
+        return (self.current.taken_on - self.previous.taken_on).days
+
+    @property
     def saved(self) -> Decimal:
         """Argent mis de côté : évolution des comptes hors investissement + versements sur les comptes de placement.
 
@@ -264,7 +269,9 @@ class MonthReview:
     @property
     def living_budget(self) -> Decimal:
         current = self.current
-        return (current.fixed_incomes - current.charges - current.savings_target) * self.months
+        return (current.fixed_incomes - current.charges - current.savings_target) * self.months - (
+            current.pro_spent or ZERO
+        )
 
     @property
     def savings_goal(self) -> Decimal:
@@ -300,6 +307,7 @@ class Overview:
     savings_target: Decimal
     last_checkpoint: Checkpoint | None
     last_plan: dict[str, Decimal] | None = None  # lignes du dernier plan (PEA, CTO, sécurité, pro…)
+    pro_budget: Decimal = ZERO  # investissements pro prévus par mois
 
     @property
     def is_empty(self) -> bool:
@@ -319,7 +327,7 @@ class Overview:
 
     @property
     def living_budget(self) -> Decimal:
-        return self.monthly_incomes - self.monthly_charges - self.savings_target
+        return self.monthly_incomes - self.monthly_charges - self.savings_target - self.pro_budget
 
     def upcoming(self, today: date, count: int = 3) -> list[tuple[date, RecurringItem]]:
         return upcoming_due(self.charges, budget_month(today), count)
@@ -336,5 +344,5 @@ class Overview:
             return MonthProgress(ProgressStatus.STALE, since=last)
         # Aucun revenu attendu avant la prochaine paie : toute baisse du total est une dépense.
         spent = last.total_balance - self.total_balance
-        envelope = self.monthly_incomes - self.savings_target
+        envelope = self.monthly_incomes - self.savings_target - self.pro_budget
         return MonthProgress(ProgressStatus.TRACKED, since=last, spent=spent, remaining=envelope - spent)

@@ -29,7 +29,6 @@ class State(IntEnum):
     DUE_MONTH = 6
     DEADLINE = 7
     CONFIRM_DELETE = 8
-    TARGET = 9
     POINT_BALANCE = 10
     POINT_INCOME = 11
     CATEGORY = 12

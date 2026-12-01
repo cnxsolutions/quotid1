@@ -6,7 +6,6 @@ from datetime import date
 from decimal import Decimal
 
 from app.core.accounts import accounts
-from app.core.budget_settings import budget_settings
 from app.core.checkpoints import checkpoints
 from app.core.invest_settings import InvestSettings, invest_settings
 from app.core.models import (
@@ -117,10 +116,10 @@ def prepare_point(day: date) -> PointDraft:
         existing_future = pool.submit(checkpoints.exists, month)
         incomes_future = pool.submit(fixed_incomes.all)
         charges_future = pool.submit(charges.all)
-        target_future = pool.submit(budget_settings.savings_target)
         settings_future = pool.submit(invest_settings.load)
         history_future = pool.submit(checkpoints.recent, LIVING_WINDOW + 3)
         pro_future = pool.submit(pro_investments.monthly_budget)
+        settings = settings_future.result()
         previous = previous_future.result()
         previous_plan = plans.get(previous.month) if previous is not None else None
         return PointDraft(
@@ -130,8 +129,8 @@ def prepare_point(day: date) -> PointDraft:
             replacing=existing_future.result(),
             monthly_fixed_incomes=monthly_total(incomes_future.result()),
             charges=tuple(charges_future.result()),
-            savings_target=target_future.result(),
-            settings=settings_future.result(),
+            savings_target=settings.invest_min,
+            settings=settings,
             reviews=reviews_from(history_future.result(), month),
             previous_plan=previous_plan,
             pro_budget=pro_future.result(),

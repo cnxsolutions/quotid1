@@ -50,7 +50,6 @@ def build_conversation_handler() -> ConversationHandler[ContextTypes.DEFAULT_TYP
         State.KIND: sections.on_kind,
         State.DUE_MONTH: sections.on_due_month,
         State.DEADLINE: sections.on_deadline,
-        State.TARGET: sections.on_target,
         State.CONFIRM_DELETE: sections.on_confirm_delete,
         State.CATEGORY: sections.on_category,
         State.NEW_CATEGORY: sections.on_new_category,

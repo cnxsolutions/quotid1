@@ -36,7 +36,7 @@ python main.py                          # lance le bot (nécessite .env)
 - Un mois = la date de son premier jour. La paie tombe en fin de mois : `closed_month` fixe le mois clôturé.
 - L'utilisateur ne saisit jamais ses dépenses : `dépensé = revenus reçus − épargné`, où `épargné` = évolution des comptes
   hors placements + versements confirmés sur PEA / compte-titres. Les plus-values de bourse n'y entrent pas.
-- Le plan ne propose jamais un montant négatif ; si le salaire ne couvre pas charges + provisions + vie courante, rien
+- Le plan ne propose jamais un montant négatif ; si le salaire ne couvre pas charges + provisions + quotidien (courses, sorties…), rien
   n'est investi. Toute projection affiche trois scénarios et la mention « simulation, pas une promesse ».
 - Charges et revenus fixes sont informatifs : ils ne modifient jamais un solde.
 - Une migration déjà jouée ne se modifie pas (en écrire une nouvelle) ; colonne ajoutée = nullable ou avec défaut ;

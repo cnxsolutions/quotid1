@@ -57,22 +57,31 @@ class SavingsPlan:
     monthly_incomes: Decimal
     monthly_charges: Decimal
     goals: tuple[GoalStatus, ...]
+    living_estimate: Decimal | None = None  # quotidien mesuré ou réglé ; None = inconnu
+    safety_threshold: Decimal | None = None  # même seuil que celui du plan du mois
+    reserved_provisions: Decimal = ZERO  # déjà mis de côté pour les charges annuelles : pas de la sécurité
 
     @property
     def living_budget(self) -> Decimal:
         return self.monthly_incomes - self.monthly_charges - self.savings_target
 
     @property
+    def safety_level(self) -> Decimal:
+        """Épargne vraiment disponible pour la sécurité : hors provisions des charges annuelles."""
+        return max(self.savings_balance - self.reserved_provisions, ZERO)
+
+    @property
     def monthly_expenses(self) -> Decimal:
-        """Dépenses prévues d'un mois : charges + budget de vie courante."""
-        return self.monthly_charges + max(self.living_budget, ZERO)
+        """Dépenses d'un mois : charges + quotidien (mesuré ou réglé, à défaut le budget restant)."""
+        living = self.living_estimate if self.living_estimate is not None else max(self.living_budget, ZERO)
+        return self.monthly_charges + living
 
     @property
     def coverage_months(self) -> Decimal | None:
         """Nombre de mois de dépenses que l'épargne couvrirait sans aucun revenu."""
         if self.monthly_expenses <= 0:
             return None
-        return self.savings_balance / self.monthly_expenses
+        return self.safety_level / self.monthly_expenses
 
     def projection(self, months: int) -> Decimal | None:
         if self.monthly_pace is None:
@@ -106,6 +115,9 @@ def build_plan(
     monthly_charges: Decimal,
     goals: list[SavingsGoal],
     current_month: date,
+    living_estimate: Decimal | None = None,
+    safety_threshold: Decimal | None = None,
+    reserved_provisions: Decimal = ZERO,
 ) -> SavingsPlan:
     pace, pace_months = savings_pace(history)
     remaining = max(savings_balance, ZERO)
@@ -137,4 +149,7 @@ def build_plan(
         monthly_incomes=monthly_incomes,
         monthly_charges=monthly_charges,
         goals=tuple(statuses),
+        living_estimate=living_estimate,
+        safety_threshold=safety_threshold,
+        reserved_provisions=reserved_provisions,
     )

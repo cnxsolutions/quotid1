@@ -15,9 +15,6 @@ class CategoryScope(str, Enum):
     INCOME = "revenu"
 
 
-PROFESSIONAL = "Professionnelle"
-
-
 @dataclass(frozen=True)
 class Category:
     id: int
