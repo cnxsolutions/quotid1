@@ -10,7 +10,7 @@ BTN_OVERVIEW = "📊 Vue globale"
 BTN_ACCOUNTS = "🏦 Comptes"
 BTN_CHARGES = "📦 Charges"
 BTN_INCOMES = "💼 Revenus fixes"
-BTN_SAVINGS = "🎯 Épargne"
+BTN_SAVINGS = "🛟 Sécurité"
 BTN_SETTINGS = "⚙️ Réglages"
 BTN_PRO = "🚀 Investissements pro"
 
@@ -22,14 +22,13 @@ BTN_DUE_MONTH = "📅 Échéance"
 BTN_CATEGORY = "🗂 Catégorie"
 BTN_NEW_CATEGORY = "➕ Nouvelle catégorie"
 BTN_DEPOSITS = "💰 Versements"
-BTN_MONTHLY_TARGET = "💶 Épargne / mois"
 BTN_DELETE = "🗑 Supprimer"
 BTN_BACK = "⬅️ Retour"
 BTN_SET_SAFETY = "🛟 Seuil de sécurité"
 BTN_SET_RANGE = "💶 Fourchette investie"
 BTN_SET_SHARE = "🔀 Part du PEA"
 BTN_SET_CAP = "⬆️ Plafond de remontée"
-BTN_SET_LIVING = "🏠 Vie courante"
+BTN_SET_LIVING = "🏠 Quotidien"
 BTN_SET_HORIZON = "⏳ Horizon"
 BTN_SET_TARGET = "🎯 Revenu visé"
 BTN_SET_RETURNS = "📉 Rendements"
@@ -39,7 +38,7 @@ BTN_CONFIRM_DELETE = "✅ Oui, supprimer"
 BTN_KEEP = "❌ Non, garder"
 
 BTN_KIND_CURRENT = "💳 Courant"
-BTN_KIND_SAVINGS = "🐷 Épargne"
+BTN_KIND_SAVINGS = "🐷 Livret / épargne"
 BTN_KIND_PEA = "📈 PEA"
 BTN_KIND_CTO = "💹 Compte-titres"
 KIND_BY_LABEL = {
@@ -91,7 +90,6 @@ RESERVED_LABELS = frozenset(
         BTN_CATEGORY,
         BTN_NEW_CATEGORY,
         BTN_DEPOSITS,
-        BTN_MONTHLY_TARGET,
         BTN_DELETE,
         BTN_BACK,
         BTN_CONFIRM_DELETE,

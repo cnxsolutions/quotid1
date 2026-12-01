@@ -106,9 +106,10 @@ def _prompt(setting: Setting, current: InvestSettings) -> str:
         case Setting.LIVING:
             living = format_eur(current.living_estimate) if current.living_estimate is not None else "auto"
             return (
-                f"🏠 <b>Vie courante</b> (actuelle : {living})\n"
-                "Tes dépenses mensuelles hors charges. <code>auto</code> = moyenne de tes derniers bilans "
-                "(à défaut de bilan, indique un montant).\nÉcris un montant ou <code>auto</code>."
+                f"🏠 <b>Dépenses du quotidien</b> (actuelles : {living})\n"
+                "Ce que tu dépenses chaque mois hors charges fixes : courses, sorties, transport…\n"
+                "<code>auto</code> = moyenne de tes derniers bilans (à défaut de bilan, indique un montant).\n"
+                "Écris un montant ou <code>auto</code>."
             )
 
 

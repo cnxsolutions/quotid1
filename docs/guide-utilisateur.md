@@ -3,7 +3,7 @@
 ## Une seule fois (premiers pas)
 Le menu d'accueil te montre ce qui reste à faire et la prochaine étape.
 
-1. **🏦 Comptes** : ajoute chaque compte avec son type — courant, épargne de sécurité (Livret A…), **PEA**, **compte-titres**. Pour un PEA, indique le total déjà versé (plafond 150 000 €).
+1. **🏦 Comptes** : ajoute chaque compte avec son type — courant, **livret / épargne** (Livret A…, c'est ta sécurité), **PEA**, **compte-titres**. Pour un PEA, indique le total déjà versé (plafond 150 000 €).
 2. **💼 Revenus fixes** et **📦 Charges** : recense-les et classe-les (Personnelle, Professionnelle, Autre, ou tes propres catégories). Pour une charge annuelle, indique le mois d'échéance.
 3. **🚀 Investissements pro** : Google Ads, outils, formation… avec un budget mensuel.
 4. **⚙️ Réglages** (« Tout paramétrer ») : seuil de sécurité (mois de dépenses ou montant), fourchette investie (400 à 500 €), part du PEA, plafond de remontée, horizon, revenu visé.
@@ -16,7 +16,7 @@ Le menu d'accueil te montre ce qui reste à faire et la prochaine étape.
 
 ## Comment le plan est calculé
 Dans cet ordre, avec ce que tu as reçu :
-1. charges du mois, 2. provisions des charges annuelles (1/12 par mois), 3. vie courante (moyenne de tes derniers bilans),
+1. charges du mois, 2. provisions des charges annuelles (1/12 par mois), 3. dépenses du quotidien (courses, sorties, transport… : moyenne de tes derniers bilans),
 4. remontée vers le **seuil de sécurité** (plafonnée, 150 €/mois par défaut), 5. investissement jusqu'au **minimum**,
 6. budget **pro**, 7. investissement jusqu'au **maximum**, 8. reste libre.
 

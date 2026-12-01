@@ -21,7 +21,6 @@ from app.bot.common import State, bold, get_flow, reply, set_flow, show_main_men
 from app.bot.money import format_eur, parse_amount
 from app.bot.months import MONTH_NAMES, parse_future_month
 from app.core.accounts import AccountRepository, accounts
-from app.core.budget_settings import budget_settings
 from app.core.categories import CategoryRepository, charge_categories, income_categories
 from app.core.clock import today
 from app.core.goals import GoalRepository, goals
@@ -110,7 +109,7 @@ INCOMES = Section(
 )
 
 SAVINGS = Section(
-    title="🎯 Épargne",
+    title="🛟 Sécurité & objectifs",
     update_button=kb.BTN_EDIT,
     update_verb="modifier",
     which="Quel objectif",
@@ -121,7 +120,6 @@ SAVINGS = Section(
     empty_text=f"Aucun objectif pour l'instant.\nAppuie sur « {kb.BTN_ADD} » pour en créer un.",
     positive_only=True,
     repo=goals,
-    extra_buttons=(kb.BTN_MONTHLY_TARGET,),
 )
 
 
@@ -148,7 +146,6 @@ class Action(Enum):
     DELETE = auto()
     SET_KIND = auto()
     SET_DUE_MONTH = auto()
-    SET_TARGET = auto()
     SET_CATEGORY = auto()
     SET_DEPOSITS = auto()
 
@@ -282,8 +279,6 @@ async def on_menu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         return await _ask_target(update, flow, Action.UPDATE)
     if choice == kb.BTN_DELETE:
         return await _ask_target(update, flow, Action.DELETE)
-    if choice in section.extra_buttons and choice == kb.BTN_MONTHLY_TARGET:
-        return await _ask_monthly_target(update, flow)
     if choice in section.extra_buttons and choice in _PICK_ACTIONS:
         return await _ask_target(update, flow, _PICK_ACTIONS[choice])
     if choice == kb.BTN_BACK:
@@ -317,13 +312,6 @@ async def _ask_target(update: Update, flow: Flow, action: Action) -> int:
     }
     await reply(update, questions[action], kb.choices(flow.choices))
     return State.PICK
-
-
-async def _ask_monthly_target(update: Update, flow: Flow) -> int:
-    plan = await asyncio.to_thread(load_savings_plan, today())
-    flow.action = Action.SET_TARGET
-    await reply(update, views.render_target_prompt(plan.savings_target, plan.living_budget), kb.BACK)
-    return State.TARGET
 
 
 # ── Étapes ───────────────────────────────────────────────────────────────────
@@ -491,20 +479,6 @@ async def on_deadline(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
             return State.DEADLINE
     await asyncio.to_thread(goals.create, flow.new_name, _new_amount(flow), deadline)
     return await _created(update, context, flow)
-
-
-async def on_target(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    flow = get_flow(context, Flow)
-    raw = text_of(update)
-    if raw == kb.BTN_BACK:
-        return await _show_section(update, context, flow.section)
-    amount = parse_amount(raw)
-    if amount is None or amount < 0:
-        await reply(update, "❌ Montant invalide : un nombre positif ou 0, ex. 300", kb.BACK)
-        return State.TARGET
-    await asyncio.to_thread(budget_settings.set_savings_target, amount)
-    notice = f"✅ Épargne visée : <b>{format_eur(amount)}</b> / mois"
-    return await _show_section(update, context, flow.section, notice)
 
 
 def _deposits_prompt(name: str) -> str:
