@@ -1,5 +1,6 @@
 """Cohérence entre écrans : un seul réglage pour l'investissement visé, un même quotidien et un même seuil partout."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -221,3 +222,23 @@ def test_overview_asks_for_the_living_amount_when_unknown():
 def test_no_screen_uses_reste_a_vivre_for_two_different_amounts():
     # La vue globale ne montre plus un « reste à vivre » calculé qui contredirait le réglage.
     assert views.render_overview(overview_with_living("400"), date(2026, 12, 1)).count("Reste à vivre") == 1
+
+
+def test_overview_explains_how_the_margin_is_split_between_investing_more_and_free_money():
+    view = replace(overview_with_living("400", pro="0"), invest_max=D("600"))
+    text = views.render_overview(view, date(2026, 12, 1))
+    assert "Marge" in text and "+337,64" in text
+    assert "jusqu'à 100,00 € de plus" in text and "600,00 €" in text
+    assert "Vers livret =" in text
+
+
+def test_overview_has_no_hint_to_invest_more_when_min_and_max_are_equal():
+    view = replace(overview_with_living("400", pro="0"), invest_max=D("500"))
+    assert "de plus" not in views.render_overview(view, date(2026, 12, 1))
+
+
+def test_safety_screen_says_what_the_threshold_changes():
+    below = views.render_savings(savings_plan(living_estimate=D("500"), safety_threshold=D("9000")))
+    assert "Il manque" in below and "d'abord un peu sur" in below
+    above = views.render_savings(savings_plan(living_estimate=D("500"), safety_threshold=D("5000")))
+    assert "Seuil atteint" in above and "ne verse rien" in above

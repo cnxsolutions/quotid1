@@ -49,6 +49,7 @@ def load_overview() -> Overview:
             charges=tuple(charges_future.result()),
             # L'investissement visé chaque mois est le minimum réglé dans ⚙️ Réglages : une seule source de vérité.
             savings_target=settings.invest_min,
+            invest_max=settings.invest_max,
             last_checkpoint=checkpoint_future.result(),
             last_plan=None if latest_plan is None else latest_plan.lines,
             pro_budget=pro_future.result(),
