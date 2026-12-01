@@ -34,7 +34,6 @@ def main() -> int:
     from app.bot import views
     from app.bot.chart import render_chart
     from app.core.accounts import accounts
-    from app.core.budget_settings import budget_settings
     from app.core.categories import charge_categories, income_categories
     from app.core.checkpoints import checkpoints
     from app.core.clock import today
@@ -59,7 +58,6 @@ def main() -> int:
     check("investissements pro", pro_investments.all)
     check("relevés (colonnes du plan)", lambda: checkpoints.recent(5))
     check("plans mensuels", plans.latest)
-    check("objectif d'épargne historique", budget_settings.savings_target)
     check("objectifs d'épargne", goals.all)
 
     print("— Chargements de l'application")
