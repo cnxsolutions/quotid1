@@ -310,6 +310,7 @@ class Overview:
     pro_budget: Decimal = ZERO  # investissements pro prévus par mois
     living_estimate: Decimal | None = None  # reste à vivre réglé ou mesuré ; None = inconnu
     last_plan_month: date | None = None  # mois couvert par le dernier plan
+    invest_max: Decimal = ZERO  # investissement maximum réglé ; ZERO = pas de marge au-delà du minimum
 
     @property
     def is_empty(self) -> bool:

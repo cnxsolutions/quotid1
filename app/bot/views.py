@@ -12,6 +12,7 @@ from app.bot.months import month_abbr, month_name, of_month
 from app.core.invest_settings import InvestSettings, SafetyMode
 from app.core.models import (
     MONTHS_PER_YEAR,
+    ZERO,
     Account,
     AccountKind,
     Change,
@@ -205,6 +206,15 @@ def render_overview(overview: Overview, today: date) -> str:
         if plan.get("pro", Decimal(0)) > 0:
             lines.append(_line("Pro", plan["pro"]))
     text = f"{title}\n{_pre(lines)}"
+    if margin is not None and margin > 0:
+        extra = min(margin, max(overview.invest_max - overview.savings_target, ZERO))
+        if extra > 0:
+            text += (
+                f"\n💡 Marge positive : le plan investit jusqu'à {format_eur(extra)} de plus "
+                f"(maximum {format_eur(overview.invest_max)}), le reste est libre."
+            )
+    if plan is not None:
+        text += "\n<i>Vers livret = ce que le plan met sur ton livret tant que la sécurité n'est pas au seuil.</i>"
     if margin is not None and margin < 0:
         text += (
             f"\n⚠️ Tes engagements dépassent tes revenus de {format_eur(-margin)} : "
@@ -260,12 +270,24 @@ def render_savings(plan: SavingsPlan) -> str:
     parts = [f"<b>🛟 Sécurité &amp; objectifs</b>\n{_pre(lines)}"]
 
     notes: list[str] = []
+    if plan.safety_threshold is not None and plan.has_savings_accounts:
+        gap = plan.safety_threshold - plan.safety_level
+        if gap <= 0:
+            notes.append("✅ Seuil atteint : le plan ne verse rien vers le livret et investit ton budget.")
+        else:
+            notes.append(
+                f"⚠️ Il manque {format_eur(gap)} pour atteindre le seuil : le plan met d'abord un peu sur "
+                "ton livret chaque mois (plafond dans ⚙️ Réglages) avant d'investir."
+            )
     if not plan.has_savings_accounts:
         notes.append("⚠️ Aucun compte de type « Livret / épargne » : 🏦 Comptes → 🏷 Type.")
     if plan.monthly_pace is None:
         notes.append("<i>Rythme et projections : disponibles après deux points du mois.</i>")
     else:
-        notes.append(f"<i>Rythme mesuré sur {plan.pace_months} mois.</i>")
+        notes.append(
+            f"<i>Rythme mesuré sur {plan.pace_months} mois. Rythme et projections sont indicatifs : "
+            "ils ne changent pas ton plan.</i>"
+        )
     coverage = plan.coverage_months
     if coverage is not None and plan.has_savings_accounts:
         advice = " ⚠️ On conseille 3 à 6 mois." if coverage < _COVERAGE_ADVICE_MIN else ""
