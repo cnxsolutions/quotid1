@@ -35,8 +35,8 @@ from app.core.pro_investments import monthly_total as pro_total
 from app.core.projection import Projection
 from app.core.savings import GoalStatus, SavingsPlan
 
-_LABEL_WIDTH = 14
-_AMOUNT_WIDTH = 13
+_LABEL_WIDTH = 16
+_AMOUNT_WIDTH = 12
 _KIND_HEADERS = {
     AccountKind.CURRENT: "COURANT",
     AccountKind.SAVINGS: "ÉPARGNE",
@@ -181,7 +181,7 @@ def render_overview(overview: Overview, today: date) -> str:
         _line("Revenus fixes", overview.monthly_incomes),
         _line("Charges", -overview.monthly_charges),
         _line("Épargne visée", -overview.savings_target),
-        _line("Vie courante", overview.living_budget),
+        _line("Quotidien", overview.living_budget),
     ]
     plan = overview.last_plan
     if plan is not None:
@@ -208,7 +208,7 @@ def render_overview(overview: Overview, today: date) -> str:
 def render_target_prompt(current: Decimal, living_budget: Decimal) -> str:
     return (
         f"💶 <b>Épargne visée</b> : {format_eur(current)} / mois\n"
-        f"Budget de vie courante qui en découle : {format_eur(living_budget)} / mois\n\n"
+        f"Budget du quotidien (courses, sorties…) qui en découle : {format_eur(living_budget)} / mois\n\n"
         "Combien veux-tu mettre de côté chaque mois ? (0 pour rien)"
     )
 
@@ -242,7 +242,7 @@ def render_savings(plan: SavingsPlan) -> str:
             projected = plan.projection(months)
             if projected is not None:
                 lines.append(_line(f"Dans {months} mois", projected))
-    lines += ["", _line("Visée / mois", plan.savings_target), _line("Vie courante", plan.living_budget)]
+    lines += ["", _line("Visée / mois", plan.savings_target), _line("Quotidien", plan.living_budget)]
     parts = [f"<b>🎯 Épargne</b>\n{_pre(lines)}"]
 
     notes: list[str] = []
@@ -251,7 +251,7 @@ def render_savings(plan: SavingsPlan) -> str:
     if plan.monthly_pace is None:
         notes.append("<i>Rythme et projections : disponibles après deux points du mois.</i>")
     else:
-        notes.append(f"<i>Rythme mesuré sur {plan.pace_months} mois. Vie courante = budget mensuel restant.</i>")
+        notes.append(f"<i>Rythme mesuré sur {plan.pace_months} mois. Quotidien = budget mensuel restant.</i>")
     coverage = plan.coverage_months
     if coverage is not None and plan.has_savings_accounts:
         advice = " ⚠️ On conseille 3 à 6 mois." if coverage < _COVERAGE_ADVICE_MIN else ""
@@ -332,8 +332,8 @@ def _living_verdict(review: MonthReview, has_undated_yearly: bool) -> str:
     budget = review.living_budget
     gap = review.living - budget
     if gap <= 0:
-        return f"✅ Vie courante : {format_eur(-gap)} sous le budget ({format_eur(budget)})"
-    text = f"⚠️ Vie courante : {format_eur(gap)} au-dessus du budget ({format_eur(budget)})"
+        return f"✅ Quotidien (courses, sorties…) : {format_eur(-gap)} sous le budget ({format_eur(budget)})"
+    text = f"⚠️ Quotidien (courses, sorties…) : {format_eur(gap)} au-dessus du budget ({format_eur(budget)})"
     if has_undated_yearly:
         text += "\n<i>Une charge annuelle sans mois d'échéance (📦 Charges → 📅) peut fausser ce chiffre.</i>"
     return text
@@ -382,8 +382,8 @@ def render_point_outcome(outcome: PointOutcome, today: date) -> str:
         lines.append(_line("Plus-value", review.market_gain, signed=True))
     lines += [
         _line("Dépensé", review.spent),
-        _line("  charges", review.charges),
-        _line("  vie courante", review.living),
+        _line("  charges fixes", review.charges),
+        _line("  quotidien", review.living),
     ]
     verdicts = [_living_verdict(review, outcome.has_undated_yearly)]
     savings = _savings_verdict(review)
@@ -425,13 +425,14 @@ def render_settings(settings: InvestSettings) -> str:
         _line("Investir min", settings.invest_min),
         _line("Investir max", settings.invest_max),
         _text_line("PEA / CTO", f"{pea} / {100 - pea} %"),
-        _text_line("Vie courante", living),
+        _text_line("Quotidien", living),
     ]
     return (
         f"<b>⚙️ Réglages d'investissement</b>\n{_pre(lines)}\n"
         "<i>Chaque mois, le plan remplit dans l'ordre : charges → seuil de sécurité (remontée plafonnée) → "
         "investissement minimum → investissement jusqu'au maximum.\n"
-        "Vie courante « auto » = moyenne de tes derniers bilans.</i>"
+        "Quotidien = tes dépenses hors charges fixes (courses, sorties, transport…) ; "
+        "« auto » = moyenne de tes derniers bilans.</i>"
     )
 
 
@@ -467,11 +468,14 @@ def _alert_text(alert: Alert) -> str:
     match alert.kind:
         case AlertKind.SHORTFALL:
             return (
-                f"🚨 Ton salaire ne couvre pas charges, provisions et vie courante : il manque {amount}. "
+                f"🚨 Ton salaire ne couvre pas charges, provisions et dépenses du quotidien : il manque {amount}. "
                 "Rien n'est investi ce mois-ci."
             )
         case AlertKind.NO_LIVING_ESTIMATE:
-            return "ℹ️ Vie courante inconnue (pas encore de bilan) : indique-la dans ⚙️ Réglages pour un plan juste."
+            return (
+                "ℹ️ Dépenses du quotidien inconnues (courses, sorties, transport…), faute de bilan : "
+                "indique-les dans ⚙️ Réglages → Quotidien pour un plan juste."
+            )
         case AlertKind.SAFETY_LOW:
             when = f", soit environ {alert.months} mois" if alert.months is not None else ""
             return f"🛟 Seuil de sécurité pas encore atteint : il manque {amount} après ce mois{when}."
@@ -490,19 +494,19 @@ def render_plan(
     projection: Projection | None = None,
 ) -> str:
     lines = [
-        _line("Reçu", plan.income),
-        "CHARGES",
-        _line("  Charges", plan.charges),
-        _line("  Prov. annuelles", plan.provisions),
-        _line("  Vie courante", plan.living),
+        _line("Salaire reçu", plan.income),
+        "À PAYER",
+        _line("  Charges fixes", plan.charges),
+        _line("  Provisions", plan.provisions),
+        _line("  Quotidien", plan.living),
     ]
     reste = plan.income - plan.charges - plan.provisions - plan.living
-    lines += [_line("Reste à répartir", max(reste, Decimal(0))), "", "À VIRER"]
-    lines += [_line("  Sécurité", plan.safety, signed=True), _line("  Investir", plan.invest, signed=True)]
+    lines += [_line("À répartir", max(reste, Decimal(0))), "", "À VIRER"]
+    lines += [_line("  Épargne sécu.", plan.safety, signed=True), _line("  Investir", plan.invest, signed=True)]
     if plan.invest > 0:
-        lines += [_line("    PEA", plan.pea), _line("    Compte-titres", plan.cto)]
+        lines += [_line("   PEA", plan.pea), _line("   Compte-titres", plan.cto)]
     if plan.pro > 0:
-        lines.append(_line("  Pro", plan.pro, signed=True))
+        lines.append(_line("  Pro / pubs", plan.pro, signed=True))
     lines += ["", _line("Reste libre", plan.free)]
     coverage = ""
     if plan.safety_threshold > 0:

@@ -16,7 +16,7 @@ Le menu d'accueil te montre ce qui reste à faire et la prochaine étape.
 
 ## Comment le plan est calculé
 Dans cet ordre, avec ce que tu as reçu :
-1. charges du mois, 2. provisions des charges annuelles (1/12 par mois), 3. vie courante (moyenne de tes derniers bilans),
+1. charges du mois, 2. provisions des charges annuelles (1/12 par mois), 3. dépenses du quotidien (courses, sorties, transport… : moyenne de tes derniers bilans),
 4. remontée vers le **seuil de sécurité** (plafonnée, 150 €/mois par défaut), 5. investissement jusqu'au **minimum**,
 6. budget **pro**, 7. investissement jusqu'au **maximum**, 8. reste libre.
 
