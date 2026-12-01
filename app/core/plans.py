@@ -63,6 +63,11 @@ class PlanRepository:
         rows: list[Row] = supabase.table(_TABLE).select(_COLUMNS).eq("month", month.isoformat()).limit(1).execute().data
         return _to_record(rows[0]) if rows else None
 
+    def update_lines(self, month: date, lines: dict[str, str]) -> bool:
+        """Remplace les lignes d'un plan (recalcul) sans toucher aux virements déjà confirmés."""
+        rows: list[Row] = supabase.table(_TABLE).update({"lines": lines}).eq("month", month.isoformat()).execute().data
+        return bool(rows)
+
     def latest(self) -> PlanRecord | None:
         rows: list[Row] = supabase.table(_TABLE).select(_COLUMNS).order("month", desc=True).limit(1).execute().data
         return _to_record(rows[0]) if rows else None

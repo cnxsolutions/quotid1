@@ -28,11 +28,12 @@ BTN_SET_SAFETY = "🛟 Seuil de sécurité"
 BTN_SET_RANGE = "💶 Fourchette investie"
 BTN_SET_SHARE = "🔀 Part du PEA"
 BTN_SET_CAP = "⬆️ Plafond de remontée"
-BTN_SET_LIVING = "🏠 Quotidien"
+BTN_SET_LIVING = "🏠 Reste à vivre"
 BTN_SET_HORIZON = "⏳ Horizon"
 BTN_SET_TARGET = "🎯 Revenu visé"
 BTN_SET_RETURNS = "📉 Rendements"
 BTN_WIZARD = "🧭 Tout paramétrer"
+BTN_RECOMPUTE = "🔄 Recalculer le plan"
 BTN_PROJECTION = "📈 Projection"
 BTN_CONFIRM_DELETE = "✅ Oui, supprimer"
 BTN_KEEP = "❌ Non, garder"
@@ -81,6 +82,7 @@ RESERVED_LABELS = frozenset(
         BTN_SET_TARGET,
         BTN_SET_RETURNS,
         BTN_WIZARD,
+        BTN_RECOMPUTE,
         BTN_PROJECTION,
         BTN_ADD,
         BTN_UPDATE_BALANCE,
@@ -127,7 +129,7 @@ SETTINGS = _keyboard(
         [BTN_SET_SHARE, BTN_SET_CAP],
         [BTN_SET_LIVING, BTN_SET_HORIZON],
         [BTN_SET_TARGET, BTN_SET_RETURNS],
-        [BTN_BACK],
+        [BTN_RECOMPUTE, BTN_BACK],
     ]
 )
 BACK = _keyboard([[BTN_BACK]])

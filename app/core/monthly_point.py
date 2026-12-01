@@ -271,6 +271,40 @@ def save_point(
     )
 
 
+@dataclass(frozen=True)
+class RecomputedPlan:
+    plan: MonthlyPlan
+    plan_month: date
+    projection: Projection
+    upcoming: list[tuple[date, RecurringItem]]
+
+
+def recompute_plan(day: date) -> RecomputedPlan | None:
+    """Recalcule le plan du dernier point avec les réglages et les soldes d'aujourd'hui, sans refaire le point.
+
+    Renvoie None s'il n'y a pas encore de point pour le mois à clôturer.
+    """
+    draft = prepare_point(day)
+    saved = checkpoints.latest()
+    if saved is None or saved.month != draft.month:
+        return None
+    actual = draft.previous_plan.actual if draft.previous_plan is not None else None
+    reviews = draft.reviews
+    if draft.previous is not None:
+        reviews = (MonthReview(previous=draft.previous, current=saved), *reviews)
+    balances = {account.id: account.balance for account in draft.accounts}
+    confirmed_pea = actual.get("pea", ZERO) if actual is not None else ZERO
+    plan = build_plan(plan_inputs(replace(draft, reviews=reviews), balances, saved.income, confirmed_pea))
+    plans.update_lines(draft.month, plan_lines(plan))
+    invest_capital = sum((balances[account.id] for account in draft.investment_accounts), ZERO)
+    return RecomputedPlan(
+        plan=plan,
+        plan_month=add_months(draft.month, 1),
+        projection=build_projection(draft.settings, invest_capital, plan.invest),
+        upcoming=upcoming_due(draft.charges, add_months(draft.month, 1), UPCOMING_MONTHS),
+    )
+
+
 def is_point_done(day: date) -> bool:
     return checkpoints.exists(closed_month(day))
 

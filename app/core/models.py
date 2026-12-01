@@ -308,6 +308,8 @@ class Overview:
     last_checkpoint: Checkpoint | None
     last_plan: dict[str, Decimal] | None = None  # lignes du dernier plan (PEA, CTO, sécurité, pro…)
     pro_budget: Decimal = ZERO  # investissements pro prévus par mois
+    living_estimate: Decimal | None = None  # reste à vivre réglé ou mesuré ; None = inconnu
+    last_plan_month: date | None = None  # mois couvert par le dernier plan
 
     @property
     def is_empty(self) -> bool:
@@ -328,6 +330,18 @@ class Overview:
     @property
     def living_budget(self) -> Decimal:
         return self.monthly_incomes - self.monthly_charges - self.savings_target - self.pro_budget
+
+    @property
+    def margin(self) -> Decimal | None:
+        """Ce qui reste une fois tout engagé : revenus − charges − reste à vivre − investissement min − pro.
+
+        Négatif = les engagements dépassent les revenus. None tant que le reste à vivre est inconnu.
+        """
+        if self.living_estimate is None:
+            return None
+        return (
+            self.monthly_incomes - self.monthly_charges - self.living_estimate - self.savings_target - self.pro_budget
+        )
 
     def upcoming(self, today: date, count: int = 3) -> list[tuple[date, RecurringItem]]:
         return upcoming_due(self.charges, budget_month(today), count)

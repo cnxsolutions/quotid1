@@ -8,7 +8,15 @@ from app.core.accounts import accounts
 from app.core.checkpoints import checkpoints
 from app.core.goals import goals
 from app.core.invest_settings import InvestSettings, invest_settings
-from app.core.models import AccountKind, Overview, budget_month, first_of_month, monthly_total, total_balance
+from app.core.models import (
+    AccountKind,
+    Overview,
+    add_months,
+    budget_month,
+    first_of_month,
+    monthly_total,
+    total_balance,
+)
 from app.core.monthly_point import reviews_from
 from app.core.onboarding import Step, build_steps
 from app.core.plan import LIVING_WINDOW, accrued_provisions, estimate_living, safety_threshold
@@ -29,16 +37,23 @@ def load_overview() -> Overview:
         checkpoint_future = pool.submit(checkpoints.latest)
         plan_future = pool.submit(plans.latest)
         pro_future = pool.submit(pro_investments.monthly_budget)
+        history_future = pool.submit(checkpoints.recent, LIVING_WINDOW + 3)
         latest_plan = plan_future.result()
+        settings = settings_future.result()
+        living, living_known = estimate_living(
+            reviews_from(history_future.result(), date.max), settings.living_estimate
+        )
         return Overview(
             accounts=tuple(accounts_future.result()),
             incomes=tuple(incomes_future.result()),
             charges=tuple(charges_future.result()),
             # L'investissement visé chaque mois est le minimum réglé dans ⚙️ Réglages : une seule source de vérité.
-            savings_target=settings_future.result().invest_min,
+            savings_target=settings.invest_min,
             last_checkpoint=checkpoint_future.result(),
             last_plan=None if latest_plan is None else latest_plan.lines,
             pro_budget=pro_future.result(),
+            living_estimate=living if living_known else None,
+            last_plan_month=None if latest_plan is None else add_months(latest_plan.month, 1),
         )
 
 

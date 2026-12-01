@@ -183,24 +183,35 @@ def render_overview(overview: Overview, today: date) -> str:
         "PAR MOIS",
         _line("Revenus fixes", overview.monthly_incomes),
         _line("Charges", -overview.monthly_charges),
-        _line("Investir (min)", -overview.savings_target),
     ]
+    if overview.living_estimate is not None:
+        lines.append(_line("Reste à vivre", -overview.living_estimate))
+    lines.append(_line("Investir (min)", -overview.savings_target))
     if overview.pro_budget > 0:
         lines.append(_line("Pro / pubs", -overview.pro_budget))
-    lines.append(_line("Reste à vivre", overview.living_budget))
+    margin = overview.margin
+    if margin is not None:
+        lines += ["", _line("Marge", margin, signed=True)]
     plan = overview.last_plan
     if plan is not None:
         lines += [
             "",
-            "DERNIER PLAN",
+            f"DERNIER PLAN ({month_abbr(overview.last_plan_month.month)})"
+            if overview.last_plan_month is not None
+            else "DERNIER PLAN",
             _line("Investi", plan.get("pea", Decimal(0)) + plan.get("cto", Decimal(0))),
             _line("Vers livret", plan.get("savings", Decimal(0))),
         ]
         if plan.get("pro", Decimal(0)) > 0:
             lines.append(_line("Pro", plan["pro"]))
     text = f"{title}\n{_pre(lines)}"
-    if overview.living_budget < 0:
-        text += "\n⚠️ Tes charges, ton investissement minimum et ton budget pro dépassent tes revenus fixes."
+    if margin is not None and margin < 0:
+        text += (
+            f"\n⚠️ Tes engagements dépassent tes revenus de {format_eur(-margin)} : "
+            "baisse l'investissement, le pro ou le reste à vivre."
+        )
+    elif margin is None:
+        text += "\nℹ️ Indique ton reste à vivre dans ⚙️ Réglages pour voir ta marge."
     upcoming = overview.upcoming(today)
     if upcoming:
         text += "\n\n" + _upcoming_text("Prochaines échéances", upcoming)
@@ -345,8 +356,8 @@ def _living_verdict(review: MonthReview, has_undated_yearly: bool) -> str:
     budget = review.living_budget
     gap = review.living - budget
     if gap <= 0:
-        return f"✅ Quotidien (courses, sorties…) : {format_eur(-gap)} sous le budget ({format_eur(budget)})"
-    text = f"⚠️ Quotidien (courses, sorties…) : {format_eur(gap)} au-dessus du budget ({format_eur(budget)})"
+        return f"✅ Au quotidien (courses, sorties…) : {format_eur(-gap)} sous le budget ({format_eur(budget)})"
+    text = f"⚠️ Au quotidien (courses, sorties…) : {format_eur(gap)} au-dessus du budget ({format_eur(budget)})"
     if has_undated_yearly:
         text += "\n<i>Une charge annuelle sans mois d'échéance (📦 Charges → 📅) peut fausser ce chiffre.</i>"
     return text
@@ -396,7 +407,7 @@ def render_point_outcome(outcome: PointOutcome, today: date) -> str:
     lines += [
         _line("Dépensé", review.spent),
         _line("  charges fixes", review.charges),
-        _line("  quotidien", review.living),
+        _line("  au quotidien", review.living),
     ]
     verdicts = [_living_verdict(review, outcome.has_undated_yearly)]
     savings = _savings_verdict(review)
@@ -411,7 +422,7 @@ def render_point_outcome(outcome: PointOutcome, today: date) -> str:
         period += f", sur {review.months} mois"
     if review.days < MIN_REVIEW_DAYS:
         verdicts.append(
-            f"⚠️ Période courte ({review.days} jours) : le quotidien est peu fiable, "
+            f"⚠️ Période courte ({review.days} jours) : ton rythme de dépenses est peu fiable, "
             "il n'est pas utilisé pour calculer ton plan."
         )
     return (
@@ -444,7 +455,7 @@ def render_settings(settings: InvestSettings) -> str:
         _line("Investir min", settings.invest_min),
         _line("Investir max", settings.invest_max),
         _text_line("PEA / CTO", f"{pea} / {100 - pea} %"),
-        _text_line("Quotidien", living),
+        _text_line("Reste à vivre", living),
         _text_line("Horizon", f"{settings.horizon_years} ans"),
         _text_line(
             "Revenu visé", format_eur(settings.target_income) if settings.target_income is not None else "aucun"
@@ -457,7 +468,7 @@ def render_settings(settings: InvestSettings) -> str:
         f"<b>⚙️ Réglages d'investissement</b>\n{_pre(lines)}\n"
         "<i>Chaque mois, le plan remplit dans l'ordre : charges → seuil de sécurité (remontée plafonnée) → "
         "investissement minimum → investissement jusqu'au maximum.\n"
-        "Quotidien = tes dépenses hors charges fixes (courses, sorties, transport…) ; "
+        "Reste à vivre = ce que tu veux avoir chaque mois hors charges fixes (courses, sorties, transport…) ; "
         "« auto » = moyenne de tes derniers bilans.</i>"
     )
 
@@ -494,13 +505,13 @@ def _alert_text(alert: Alert) -> str:
     match alert.kind:
         case AlertKind.SHORTFALL:
             return (
-                f"🚨 Ton salaire ne couvre pas charges, provisions et dépenses du quotidien : il manque {amount}. "
+                f"🚨 Ton salaire ne couvre pas charges, provisions et reste à vivre : il manque {amount}. "
                 "Rien n'est investi ce mois-ci."
             )
         case AlertKind.NO_LIVING_ESTIMATE:
             return (
-                "ℹ️ Dépenses du quotidien inconnues (courses, sorties, transport…), faute de bilan : "
-                "indique-les dans ⚙️ Réglages → Quotidien pour un plan juste."
+                "ℹ️ Reste à vivre inconnu (courses, sorties, transport…), faute de bilan : "
+                "indique-le dans ⚙️ Réglages → Reste à vivre pour un plan juste."
             )
         case AlertKind.SAFETY_LOW:
             when = f", soit environ {alert.months} mois" if alert.months is not None else ""
@@ -524,7 +535,7 @@ def render_plan(
         "À PAYER",
         _line("  Charges fixes", plan.charges),
         _line("  Provisions", plan.provisions),
-        _line("  Quotidien", plan.living),
+        _line("  Reste à vivre", plan.living),
     ]
     reste = plan.income - plan.charges - plan.provisions - plan.living
     lines += [_line("À répartir", max(reste, Decimal(0))), "", "À VIRER"]

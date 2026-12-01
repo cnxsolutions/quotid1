@@ -106,8 +106,8 @@ def _prompt(setting: Setting, current: InvestSettings) -> str:
         case Setting.LIVING:
             living = format_eur(current.living_estimate) if current.living_estimate is not None else "auto"
             return (
-                f"🏠 <b>Dépenses du quotidien</b> (actuelles : {living})\n"
-                "Ce que tu dépenses chaque mois hors charges fixes : courses, sorties, transport…\n"
+                f"🏠 <b>Reste à vivre</b> (actuel : {living})\n"
+                "Ce que tu veux avoir chaque mois pour vivre, hors charges fixes : courses, sorties, transport…\n"
                 "<code>auto</code> = moyenne de tes derniers bilans (à défaut de bilan, indique un montant).\n"
                 "Écris un montant ou <code>auto</code>."
             )
@@ -209,4 +209,4 @@ async def on_value(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     flow.current = updated
     if flow.queue:
         return await _ask_next(update, flow)
-    return await _show(update, context, "✅ Réglage enregistré.")
+    return await _show(update, context, f"✅ Réglage enregistré. Pour mettre à jour ton plan : « {kb.BTN_RECOMPUTE} ».")
