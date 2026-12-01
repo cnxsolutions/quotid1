@@ -87,7 +87,7 @@ def test_pro_budget_is_part_of_the_monthly_envelope():
 
 def test_overview_names_the_investment_target_and_the_pro_line():
     text = views.render_overview(overview("150"), date(2026, 12, 1))
-    assert "Investir (min)" in text and "Pro / pubs" in text and "Reste à vivre" in text
+    assert "Investir (min)" in text and "Pro / pubs" in text and "Reste à vivre" not in text
     assert "Épargne visée" not in text
 
 
@@ -132,7 +132,15 @@ def test_safety_screen_shows_the_threshold_and_no_legacy_target():
 
 def test_settings_card_lists_every_setting_that_has_a_button():
     text = views.render_settings(InvestSettings(target_income=D("2000")))
-    for label in ("Seuil sécurité", "Investir min", "PEA / CTO", "Quotidien", "Horizon", "Revenu visé", "Rendements"):
+    for label in (
+        "Seuil sécurité",
+        "Investir min",
+        "PEA / CTO",
+        "Reste à vivre",
+        "Horizon",
+        "Revenu visé",
+        "Rendements",
+    ):
         assert label in text
     assert "2 000,00 €" in text and "20 ans" in text and "3 · 5 · 7 %" in text
 
@@ -172,3 +180,44 @@ def test_the_lines_sent_to_the_savings_account_are_named_like_the_account_type()
     )
     text = views.render_plan(plan, date(2026, 12, 1), [])
     assert "livret 50,00 €" in text and "épargne 50" not in text
+
+
+# ── Reste à vivre réglé et marge : ce que montre la vue globale ───────────────
+
+
+def overview_with_living(living: str | None, pro: str = "400") -> Overview:
+    return Overview(
+        accounts=(),
+        incomes=(RecurringItem(1, "Salaire", D("2676"), Frequency.MONTHLY),),
+        charges=(RecurringItem(2, "Charges", D("1438.36"), Frequency.MONTHLY),),
+        savings_target=D("500"),
+        last_checkpoint=None,
+        pro_budget=D(pro),
+        living_estimate=None if living is None else D(living),
+        last_plan={"pea": D("300"), "cto": D("200"), "savings": D("0"), "pro": D("400")},
+        last_plan_month=date(2026, 12, 1),
+    )
+
+
+def test_the_margin_is_what_is_left_after_every_commitment():
+    assert overview_with_living("400").margin == D("-62.36")
+    assert overview_with_living("300").margin == D("37.64")
+    assert overview_with_living(None).margin is None
+
+
+def test_overview_shows_the_chosen_living_amount_and_warns_when_commitments_exceed_income():
+    text = views.render_overview(overview_with_living("400"), date(2026, 12, 1))
+    assert "Reste à vivre" in text and "-400,00 €" in text
+    assert "Marge" in text and "-62,36 €" in text
+    assert "dépassent tes revenus de 62,36 €" in text
+    assert "DERNIER PLAN (déc.)" in text
+
+
+def test_overview_asks_for_the_living_amount_when_unknown():
+    text = views.render_overview(overview_with_living(None), date(2026, 12, 1))
+    assert "Marge" not in text and "Indique ton reste à vivre" in text
+
+
+def test_no_screen_uses_reste_a_vivre_for_two_different_amounts():
+    # La vue globale ne montre plus un « reste à vivre » calculé qui contredirait le réglage.
+    assert views.render_overview(overview_with_living("400"), date(2026, 12, 1)).count("Reste à vivre") == 1

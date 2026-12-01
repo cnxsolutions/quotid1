@@ -227,3 +227,45 @@ def test_the_plan_uses_the_living_expenses_just_measured_in_the_bilan(fake: Fake
 def test_the_first_point_still_flags_unknown_living_expenses(fake: FakeCheckpoints):
     outcome = save_point(draft(previous=None, settings=InvestSettings()), date(2026, 12, 1), {}, D("2800"))
     assert outcome.plan is not None and outcome.plan.has(AlertKind.NO_LIVING_ESTIMATE)
+
+
+class FakePlans:
+    def __init__(self) -> None:
+        self.updated: dict[str, object] = {}
+
+    def update_lines(self, month: date, lines: dict[str, str]) -> bool:
+        self.updated = {"month": month, "lines": lines}
+        return True
+
+
+class FakeLatest:
+    def __init__(self, saved: Checkpoint | None) -> None:
+        self.saved = saved
+
+    def latest(self) -> Checkpoint | None:
+        return self.saved
+
+
+def test_recompute_uses_todays_settings_without_redoing_the_point(monkeypatch: pytest.MonkeyPatch):
+    saved = replace(point(NOV, "14000", "8000"), income=D("2676"))
+    fake_plans = FakePlans()
+    new_settings = InvestSettings(living_estimate=D("400"), invest_min=D("500"), invest_max=D("500"))
+    monkeypatch.setattr(monthly_point, "prepare_point", lambda day: draft(settings=new_settings))
+    monkeypatch.setattr(monthly_point, "checkpoints", FakeLatest(saved))
+    monkeypatch.setattr(monthly_point, "plans", fake_plans)
+    result = monthly_point.recompute_plan(date(2026, 12, 1))
+    assert result is not None
+    assert result.plan.living == D("400")  # le nouveau réglage, pas l'ancien plan
+    assert result.plan_month == DEC
+    assert fake_plans.updated["month"] == NOV
+    assert isinstance(fake_plans.updated["lines"], dict) and fake_plans.updated["lines"]["living"] == "400"
+    assert result.projection.monthly == result.plan.invest
+
+
+def test_recompute_does_nothing_without_a_point_for_the_month(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(monthly_point, "prepare_point", lambda day: draft())
+    monkeypatch.setattr(monthly_point, "checkpoints", FakeLatest(None))
+    assert monthly_point.recompute_plan(date(2026, 12, 1)) is None
+    older = point(date(2026, 10, 1), "13000")
+    monkeypatch.setattr(monthly_point, "checkpoints", FakeLatest(older))
+    assert monthly_point.recompute_plan(date(2026, 12, 1)) is None
